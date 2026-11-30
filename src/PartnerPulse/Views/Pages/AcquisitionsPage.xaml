@@ -1,0 +1,138 @@
+<UserControl x:Class="PartnerPulse.Views.Pages.AcquisitionsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PartnerPulse.Controls">
+    <StackPanel>
+        <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="{Binding L[DailyDownloadsTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <controls:MetricChartControl Height="240"
+                                             ChartMode="Bar"
+                                             AccentColor="{Binding PrimaryChartColor}"
+                                             Items="{Binding Snapshot.DailyAcquisitions}"
+                                             EmptyText="{Binding L[NoData]}" />
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{DynamicResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[FreeVsPaidTitle]}" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding L[FreeLabel]}" Foreground="{DynamicResource TextSecondary}" FontSize="13" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.FreeAcquisitions}" FontWeight="SemiBold" FontSize="15" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel>
+                        <TextBlock Text="{Binding L[PaidLabel]}" Foreground="{DynamicResource TextSecondary}" FontSize="13" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.PaidAcquisitions}" FontWeight="SemiBold" FontSize="15" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{DynamicResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[StoreClientsTitle]}" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Snapshot.StoreClients}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,7">
+                                    <TextBlock Text="{Binding Name}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="12.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Text="{Binding Count}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{DynamicResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[OsVersionsTitle]}" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Snapshot.OsVersions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,7">
+                                    <TextBlock Text="{Binding Name}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="12.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular">
+                                        <Run Text="{Binding Count, Mode=OneWay}" />
+                                        <Run Text=" (" Foreground="{DynamicResource TextMuted}" /><Run Text="{Binding ShareFormatted, Mode=OneWay}" Foreground="{DynamicResource TextMuted}" /><Run Text=")" Foreground="{DynamicResource TextMuted}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{DynamicResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[UsageDetailsTitle]}" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding L[KpiActive]}" Foreground="{DynamicResource TextSecondary}" FontSize="12.5" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ActiveDevicesFormatted}" FontWeight="SemiBold" FontSize="14" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding L[TotalUsageLabel]}" Foreground="{DynamicResource TextSecondary}" FontSize="12.5" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding TotalUsageFormatted}" FontWeight="SemiBold" FontSize="14" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding L[AvgUsageLabel]}" Foreground="{DynamicResource TextSecondary}" FontSize="12.5" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding AvgUsageFormatted}" FontWeight="SemiBold" FontSize="14" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel>
+                        <TextBlock Text="{Binding L[UsageSessionsLabel]}" Foreground="{DynamicResource TextSecondary}" FontSize="12.5" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Snapshot.UsageSessions}" FontWeight="SemiBold" FontSize="14" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Style="{DynamicResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="{Binding L[CountriesTitle]}" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding L[ColMarket]}" Style="{DynamicResource KpiLabel}" />
+                    <TextBlock Grid.Column="1" Text="{Binding L[ColInstalls]}" Style="{DynamicResource KpiLabel}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="{Binding L[ColShare]}" Style="{DynamicResource KpiLabel}" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Snapshot.Markets}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Count}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" FontSize="12.5" />
+                                    <TextBlock Grid.Column="2" Text="{Binding ShareFormatted}" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" Typography.NumeralAlignment="Tabular" FontSize="12.5" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

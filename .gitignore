@@ -1,0 +1,9 @@
+bin/
+obj/
+dist/
+.tools/
+.vs/
+*.msix
+*.pfx
+*.dpapi
+*.user

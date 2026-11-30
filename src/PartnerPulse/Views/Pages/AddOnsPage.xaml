@@ -1,0 +1,74 @@
+<UserControl x:Class="PartnerPulse.Views.Pages.AddOnsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PartnerPulse.Controls">
+    <StackPanel>
+        <UniformGrid Columns="2" Margin="0,0,0,16">
+            <Border Style="{DynamicResource CardBorder}" Margin="0,0,12,0">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[KpiRevenue]}" Style="{DynamicResource KpiLabel}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding RevenueFormatted}" Style="{DynamicResource KpiValue}" Foreground="{DynamicResource PositiveBrush}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="{Binding L[ColQty]}" Style="{DynamicResource KpiLabel}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding Snapshot.TotalAddOnQuantity}" Style="{DynamicResource KpiValue}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="{Binding L[DailyAddOnTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <controls:MetricChartControl Height="220"
+                                             ChartMode="Bar"
+                                             AccentColor="{Binding RevenueChartColor}"
+                                             Items="{Binding Snapshot.DailyAddOnSales}"
+                                             EmptyText="{Binding L[NoData]}" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{DynamicResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="{Binding L[AddOnsTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="0.7*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding L[ColAddOn]}" Style="{DynamicResource KpiLabel}" />
+                    <TextBlock Grid.Column="1" Text="{Binding L[ColStoreId]}" Style="{DynamicResource KpiLabel}" />
+                    <TextBlock Grid.Column="2" Text="{Binding L[ColType]}" Style="{DynamicResource KpiLabel}" />
+                    <TextBlock Grid.Column="3" Text="{Binding L[ColQty]}" Style="{DynamicResource KpiLabel}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="4" Text="{Binding L[ColRevenue]}" Style="{DynamicResource KpiLabel}" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Snapshot.AddOns}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="0.7*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding AddOnId}" FontSize="12" Foreground="{DynamicResource TextMuted}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AcquisitionType}" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Quantity}" HorizontalAlignment="Right" FontSize="13" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="4" Text="{Binding RevenueFormatted}" HorizontalAlignment="Right" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource PositiveBrush}" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

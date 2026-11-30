@@ -1,0 +1,8 @@
+{
+  "IdentityName": "OOECO.PartnerPulse",
+  "Publisher": "CN=8C3658B6-BFA1-4074-AF50-3C28C1865B0C",
+  "PublisherDisplayName": "OOE CO",
+  "DisplayName": "MS PartnerPulse",
+  "Description": "Zero-cloud Microsoft Partner Center analytics cockpit for Windows 10 and Windows 11 developers.",
+  "Version": "0.1.0.0"
+}

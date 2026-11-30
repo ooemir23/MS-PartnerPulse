@@ -1,0 +1,324 @@
+using System.IO;
+using PartnerPulse.Helpers;
+using PartnerPulse.Models;
+using PartnerPulse.Services;
+using PartnerPulse.ViewModels;
+
+namespace PartnerPulse.Tests;
+
+internal static class Program
+{
+    private static int _passed;
+    private static int _failed;
+
+    private static int Main()
+    {
+        Run("SecureCredentialStore DPAPI round-trip", TestDpapiStore);
+        Run("PartnerCenterApiClient ParseApplicationsJson", TestParseApplications);
+        Run("PartnerCenterApiClient ParseAppAcquisitionsJson", TestParseAppAcquisitions);
+        Run("PartnerCenterApiClient ParseInAppAcquisitionsJson", TestParseInAppAcquisitions);
+        Run("PartnerCenterApiClient ParseReviewsJson", TestParseReviews);
+        Run("CsvReportImporter Acquisitions and AddOns", TestCsvImporter);
+        Run("DemoDataService multi-range snapshots", TestDemoData);
+        Run("SmartCredentialParser JSON and key-value extraction", TestSmartCredentialParser);
+        Run("MainViewModel first-run onboarding and transitions", TestMainViewModelOnboarding);
+
+        Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void Run(string name, Action test)
+    {
+        try
+        {
+            test();
+            _passed++;
+            Console.WriteLine($"[PASS] {name}");
+        }
+        catch (Exception ex)
+        {
+            _failed++;
+            Console.Error.WriteLine($"[FAIL] {name}: {ex.Message}");
+        }
+    }
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void TestDpapiStore()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"pp_test_{Guid.NewGuid():N}.dpapi");
+        try
+        {
+            var store = new SecureCredentialStore(tempPath);
+            var input = new PartnerCredentials
+            {
+                TenantId = "tenant-123",
+                ClientId = "client-456",
+                ClientSecret = "super-secret-value-!@#",
+                ManualProductIds = "9MSQBZTPGWX6"
+            };
+
+            store.Save(input);
+            Assert(store.HasSavedCredentials(), "Encrypted file should exist.");
+
+            var rawBytes = File.ReadAllText(tempPath);
+            Assert(!rawBytes.Contains("super-secret-value-!@#", StringComparison.Ordinal), "Saved DPAPI file must not contain plaintext secret.");
+
+            var loaded = store.Load();
+            Assert(loaded != null, "Loaded credentials must not be null.");
+            Assert(loaded!.TenantId == input.TenantId, "TenantId mismatch.");
+            Assert(loaded.ClientId == input.ClientId, "ClientId mismatch.");
+            Assert(loaded.ClientSecret == input.ClientSecret, "ClientSecret mismatch.");
+            Assert(loaded.ManualProductIds == input.ManualProductIds, "ManualProductIds mismatch.");
+
+            store.Delete();
+            Assert(!store.HasSavedCredentials(), "File should be deleted.");
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    private static void TestParseApplications()
+    {
+        const string json = """
+        {
+          "value": [
+            {
+              "id": "9MSQBZTPGWX6",
+              "primaryName": "PrayerBar",
+              "publisherName": "OOE CO",
+              "firstPublishedDate": "2026-11-23T00:00:00Z",
+              "lastPublishedApplicationSubmission": { "id": "11" }
+            }
+          ]
+        }
+        """;
+
+        var apps = PartnerCenterApiClient.ParseApplicationsJson(json);
+        Assert(apps.Count == 1, $"Expected 1 app, got {apps.Count}");
+        Assert(apps[0].ProductId == "9MSQBZTPGWX6", "ProductId mismatch.");
+        Assert(apps[0].DisplayName == "PrayerBar", "DisplayName mismatch.");
+        Assert(apps[0].Status == "In Microsoft Store", $"Unexpected status: {apps[0].Status}");
+    }
+
+    private static void TestParseAppAcquisitions()
+    {
+        const string json = """
+        {
+          "Value": [
+            { "date": "2026-11-23", "market": "TR", "acquisitionType": "Free", "storeClient": "Microsoft Store (client)", "acquisitionQuantity": 2 },
+            { "date": "2026-11-25", "market": "AU", "acquisitionType": "Free", "storeClient": "Microsoft Store (client)", "acquisitionQuantity": 3 },
+            { "date": "2026-11-25", "market": "IN", "acquisitionType": "Free", "storeClient": "External web url", "acquisitionQuantity": 1 },
+            { "date": "2026-11-26", "market": "TR", "acquisitionType": "Free", "storeClient": "Microsoft Store (client)", "acquisitionQuantity": 1 }
+          ]
+        }
+        """;
+
+        var rows = PartnerCenterApiClient.ParseAppAcquisitionsJson(json);
+        Assert(rows.Count == 4, "Expected 4 acquisition rows.");
+
+        var snap = PartnerCenterApiClient.BuildSnapshot(
+            "9MSQBZTPGWX6",
+            "PrayerBar",
+            7,
+            new DateOnly(2026, 11, 20),
+            new DateOnly(2026, 11, 26),
+            "Live Partner Center",
+            rows,
+            Array.Empty<InAppAcquisitionRow>(),
+            Array.Empty<ReviewItem>(),
+            0);
+
+        Assert(snap.TotalAcquisitions == 7, $"Expected 7 total acquisitions, got {snap.TotalAcquisitions}");
+        Assert(snap.FreeAcquisitions == 7, "Expected 7 free acquisitions.");
+        Assert(snap.Markets.Count == 3, "Expected 3 markets.");
+        Assert(snap.Markets[0].Count == 3, "Top market should have count 3.");
+        Assert(snap.DailyAcquisitions.Count == 7, "Expected 7 daily points.");
+    }
+
+    private static void TestParseInAppAcquisitions()
+    {
+        const string json = """
+        {
+          "Value": [
+            { "date": "2026-11-23", "inAppProductId": "9NTMQDF6DLKM", "inAppProductName": "pro_annual", "acquisitionType": "Subscription", "orderQuantity": 1, "purchasePriceUSDAmount": 2.01 },
+            { "date": "2026-11-26", "inAppProductId": "9P043N2ZZ5XN", "inAppProductName": "pro_lifetime", "acquisitionType": "Durable", "orderQuantity": 1, "purchasePriceUSDAmount": 5.02 }
+          ]
+        }
+        """;
+
+        var rows = PartnerCenterApiClient.ParseInAppAcquisitionsJson(json);
+        Assert(rows.Count == 2, "Expected 2 in-app rows.");
+
+        var snap = PartnerCenterApiClient.BuildSnapshot(
+            "9MSQBZTPGWX6",
+            "PrayerBar",
+            7,
+            new DateOnly(2026, 11, 20),
+            new DateOnly(2026, 11, 26),
+            "Live Partner Center",
+            Array.Empty<AppAcquisitionRow>(),
+            rows,
+            Array.Empty<ReviewItem>(),
+            0);
+
+        Assert(snap.TotalAddOnQuantity == 2, $"Expected 2 add-ons, got {snap.TotalAddOnQuantity}");
+        Assert(snap.TotalAddOnRevenueUsd == 7.03m, $"Expected 7.03 USD, got {snap.TotalAddOnRevenueUsd}");
+        Assert(snap.AddOns.Count == 2, "Expected 2 distinct add-ons.");
+    }
+
+    private static void TestParseReviews()
+    {
+        const string json = """
+        {
+          "Value": [
+            { "id": "1", "date": "2026-11-23", "rating": 5, "reviewTitle": "Harika", "reviewText": "Çok hafif", "reviewerName": "Emir", "market": "TR", "packageVersion": "2.4.5.0", "isRevised": false },
+            { "id": "2", "date": "2026-11-25", "rating": 4, "reviewTitle": "Good", "reviewText": "Works well", "reviewerName": "Alex", "market": "AU", "packageVersion": "2.4.5.0", "isRevised": true }
+          ]
+        }
+        """;
+
+        var reviews = PartnerCenterApiClient.ParseReviewsJson(json);
+        Assert(reviews.Count == 2, "Expected 2 reviews.");
+
+        var snap = PartnerCenterApiClient.BuildSnapshot(
+            "9MSQBZTPGWX6",
+            "PrayerBar",
+            7,
+            new DateOnly(2026, 11, 20),
+            new DateOnly(2026, 11, 26),
+            "Live Partner Center",
+            Array.Empty<AppAcquisitionRow>(),
+            Array.Empty<InAppAcquisitionRow>(),
+            reviews,
+            0);
+
+        Assert(snap.AverageRating == 4.5, $"Expected 4.5 avg rating, got {snap.AverageRating}");
+        Assert(snap.StarDistribution.First(s => s.Stars == 5).Count == 1, "Expected 1 five-star review.");
+        Assert(snap.StarDistribution.First(s => s.Stars == 4).Count == 1, "Expected 1 four-star review.");
+    }
+
+    private static void TestCsvImporter()
+    {
+        const string acqCsv = """
+        Date,Market,AcquisitionType,StoreClient,AcquisitionQuantity
+        2026-11-23,"Turkey, TR",Free,Microsoft Store,2
+        2026-11-25,Australia,Free,Microsoft Store,4
+        """;
+
+        var acqSnap = CsvReportImporter.ParseCsv(acqCsv, "Acquisitions");
+        Assert(acqSnap.TotalAcquisitions == 6, $"Expected 6 CSV acquisitions, got {acqSnap.TotalAcquisitions}");
+        Assert(acqSnap.Markets.Count == 2, "Expected 2 CSV markets.");
+
+        const string addOnCsv = """
+        Date;InAppProductName;OrderQuantity;PurchasePriceUSDAmount
+        2026-11-23;pro_annual;1;2.01
+        2026-11-26;pro_lifetime;1;5.02
+        """;
+
+        var addOnSnap = CsvReportImporter.ParseCsv(addOnCsv, "AddOns");
+        Assert(addOnSnap.TotalAddOnQuantity == 2, $"Expected 2 add-on qty, got {addOnSnap.TotalAddOnQuantity}");
+        Assert(addOnSnap.TotalAddOnRevenueUsd == 7.03m, $"Expected 7.03 USD, got {addOnSnap.TotalAddOnRevenueUsd}");
+    }
+
+    private static void TestDemoData()
+    {
+        var apps = DemoDataService.GetDemoApps();
+        Assert(apps.Count >= 2, "Expected at least 2 demo apps.");
+
+        foreach (var days in new[] { 7, 30, 90 })
+        {
+            var snap = DemoDataService.CreateSnapshot(apps[0].ProductId, days);
+            Assert(snap.TotalAcquisitions > 0, $"Demo acquisitions empty for {days}d.");
+            Assert(snap.DailyAcquisitions.Count == days, $"Expected {days} chart points.");
+            Assert(snap.AddOns.Count > 0, "Expected demo add-ons.");
+            Assert(snap.Reviews.Count > 0, "Expected demo reviews.");
+        }
+    }
+
+    private static void TestSmartCredentialParser()
+    {
+        const string json = """
+        {
+          "tenant_id": "11111111-2222-3333-4444-555555555555",
+          "appId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          "password": "secret-from-json",
+          "productIds": "9MSQBZTPGWX6"
+        }
+        """;
+
+        var parsedJson = SmartCredentialParser.TryParse(json);
+        Assert(parsedJson.Success, "JSON smart paste should succeed.");
+        Assert(parsedJson.TenantId == "11111111-2222-3333-4444-555555555555", "JSON tenant mismatch.");
+        Assert(parsedJson.ClientId == "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "JSON client mismatch.");
+        Assert(parsedJson.ClientSecret == "secret-from-json", "JSON secret mismatch.");
+        Assert(parsedJson.ProductIds == "9MSQBZTPGWX6", "JSON productIds mismatch.");
+        Assert(SmartCredentialParser.IsValidGuid(parsedJson.TenantId), "Tenant GUID should be valid.");
+        Assert(!SmartCredentialParser.IsValidGuid("not-a-guid"), "Invalid GUID should fail.");
+
+        const string kv = """
+        Tenant ID: 11111111-2222-3333-4444-555555555555
+        Client ID = aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+        Client Secret: my-kv-secret
+        """;
+
+        var parsedKv = SmartCredentialParser.TryParse(kv);
+        Assert(parsedKv.Success, "KV smart paste should succeed.");
+        Assert(parsedKv.ClientSecret == "my-kv-secret", "KV secret mismatch.");
+
+        var errTr = SmartCredentialParser.FormatFriendlyAuthError("AADSTS7000215: Invalid client secret provided", AppLanguage.Tr);
+        Assert(errTr.Contains("Secret", StringComparison.OrdinalIgnoreCase), "Friendly error should explain secret.");
+    }
+
+    private static void TestMainViewModelOnboarding()
+    {
+        var emptyPath = Path.Combine(Path.GetTempPath(), $"pp_empty_{Guid.NewGuid():N}.dpapi");
+        var store = new SecureCredentialStore(emptyPath);
+        var vm = new MainViewModel(store, new PartnerCenterApiClient());
+        Assert(vm.ShowOnboarding, "First-run ViewModel with no saved creds should show onboarding.");
+        Assert(vm.OnboardingStep == 1, "Initial onboarding step should be 1.");
+
+        var (ok, secret) = vm.TrySmartPaste("Tenant ID: 11111111-2222-3333-4444-555555555555\nClient ID: aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\nClient Secret: abc");
+        Assert(ok && secret == "abc", "ViewModel TrySmartPaste failed.");
+        Assert(vm.IsTenantIdValid && vm.IsClientIdValid, "GUID validation properties should be true.");
+        Assert(!vm.IsTenantIdVerified && !vm.IsClientIdVerified, "GUID format alone must not mark fields as verified.");
+
+        vm.TestConnectionAsync(string.Empty).GetAwaiter().GetResult();
+        Assert(!vm.HasTenantIdError && !vm.HasClientIdError && vm.HasClientSecretError, "Only missing Client Secret should be flagged.");
+        Assert(vm.HasErrorMessage, "Missing secret should set ErrorMessage.");
+
+        vm.EnterDemoDashboard();
+        Assert(!vm.ShowOnboarding, "Entering demo dashboard should dismiss onboarding.");
+        Assert(vm.Snapshot.TotalAcquisitions > 0, "Demo snapshot should load.");
+
+        store.Save(new PartnerCredentials
+        {
+            TenantId = "11111111-2222-3333-4444-555555555555",
+            ClientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            ClientSecret = "secret"
+        });
+        Assert(vm.HasSavedCredentials, "HasSavedCredentials should be true after saving.");
+
+        vm.SignOutCommand.Execute(null);
+        Assert(store.HasSavedCredentials(), "SignOutCommand must keep encrypted credentials on disk.");
+        Assert(!vm.IsConnected, "SignOutCommand must clear live connected state.");
+
+        vm.DisconnectCommand.Execute(null);
+        Assert(!store.HasSavedCredentials(), "DisconnectCommand must permanently delete credentials.");
+        var (active, totalMins, avgMins, sessions) = PartnerCenterApiClient.ParseUsageMetricsJson(
+            """{"Value":[{"monthlyActiveDevices":10,"engagementDurationMinutes":125.5,"usageCount":42}]}""");
+        Assert(active == 10 && Math.Abs(totalMins - 125.5) < 0.01 && sessions == 42 && avgMins > 12, "Usage metrics parsing failed.");
+        var country = MarketNameResolver.FormatCountryName("TR");
+        Assert(country.Contains("(TR)") && country.Length > 5, $"Expected full country name for TR, got '{country}'.");
+        var failures = PartnerCenterApiClient.ParseFailureHitsJson(
+            """{"Value":[{"failureName":"NullReferenceException","eventType":"Crash","osVersion":"Windows 11","packageVersion":"2.4.5.0","hitCount":3,"deviceCount":2}]}""");
+        Assert(failures.Count == 1 && failures[0].HitCount == 3 && failures[0].DeviceCount == 2, "Failure hits parsing failed.");
+
+        if (File.Exists(emptyPath)) File.Delete(emptyPath);
+    }
+}

@@ -1,0 +1,32 @@
+name: Build & Package Store MSIX
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build, Unit Test, and Smoke Test
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+
+      - name: Package Store MSIX (x64)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\build-msix.ps1 -Arch x64
+
+      - name: Upload Store MSIX Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSPartnerPulse-Store-MSIX
+          path: dist/*.msix
