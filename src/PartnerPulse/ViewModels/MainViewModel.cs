@@ -49,7 +49,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _isAutoRefreshEnabled;
     private bool _isNotificationsEnabled = true;
     private readonly DispatcherTimer _autoRefreshTimer;
+    private readonly DispatcherTimer _backgroundAlertTimer;
     private string _replySupportEmail = string.Empty;
+    private string _favoriteProductId = string.Empty;
     private CancellationTokenSource? _refreshCts;
     private AppPortfolioItem? _selectedProduct;
     private DashboardSnapshot _snapshot;
@@ -80,6 +82,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _apiClient = apiClient;
         _notifications = new NotificationService(headless: Application.Current == null);
         _replySupportEmail = _credentialStore.LoadSupportEmail();
+        _favoriteProductId = _credentialStore.LoadFavoriteProductId();
         L = new LocalizationService();
         L.PropertyChanged += (_, _) => NotifyLocalizationBindings();
 
@@ -96,7 +99,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 {
                     ProductId = cached.ProductId,
                     DisplayName = cached.ProductName,
-                    Status = "In Microsoft Store"
+                    Status = "In Microsoft Store",
+                    IsFavorite = cached.ProductId.Equals(_favoriteProductId, StringComparison.OrdinalIgnoreCase)
                 };
                 Products = new ObservableCollection<AppPortfolioItem>(new[] { _selectedProduct });
             }
@@ -124,9 +128,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (IsAutoRefreshEnabled && IsConnected && !IsLoading)
             {
-                await RefreshAsync();
+                await RefreshAsync(forceRefresh: true);
             }
         };
+
+        _backgroundAlertTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+        _backgroundAlertTimer.Tick += async (_, _) =>
+        {
+            if (IsNotificationsEnabled && !IsAutoRefreshEnabled && IsConnected && !IsLoading)
+            {
+                await RefreshAsync(forceRefresh: true);
+            }
+        };
+        if (_isNotificationsEnabled && Application.Current != null)
+        {
+            _backgroundAlertTimer.Start();
+        }
 
         SwitchTabCommand = new RelayCommand(p => { if (p is string tab) ActiveTab = tab; });
         SetRangeCommand = new RelayCommand(async p =>
@@ -174,6 +191,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         LaunchWizardCommand = new RelayCommand(_ => { ErrorMessage = string.Empty; StatusMessage = string.Empty; OnboardingStep = 1; ShowOnboarding = true; });
         ToggleEditConnectionCommand = new RelayCommand(_ => IsEditingConnection = !IsEditingConnection);
         ToggleAcqDetailsCommand = new RelayCommand(_ => IsAcqDetailsOpen = !IsAcqDetailsOpen);
+        ToggleFavoriteProductCommand = new RelayCommand(p => ToggleFavoriteProduct(p as AppPortfolioItem ?? SelectedProduct));
         GoToStepCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var s)) OnboardingStep = Math.Clamp(s, 1, 3); });
         FinishOnboardingCommand = new RelayCommand(_ => { ShowOnboarding = false; ActiveTab = "Overview"; });
     }
@@ -206,6 +224,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand LaunchWizardCommand { get; }
     public ICommand ToggleEditConnectionCommand { get; }
     public ICommand ToggleAcqDetailsCommand { get; }
+    public ICommand ToggleFavoriteProductCommand { get; }
     public ICommand GoToStepCommand { get; }
     public ICommand FinishOnboardingCommand { get; }
 
@@ -333,8 +352,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (_isNotificationsEnabled == value) return;
             _isNotificationsEnabled = value;
+            if (value && Application.Current != null) _backgroundAlertTimer.Start();
+            else _backgroundAlertTimer.Stop();
             OnPropertyChanged();
         }
+    }
+
+    public void NotifyMinimizedToTray()
+    {
+        if (!IsNotificationsEnabled) return;
+        _notifications.ShowNotification(
+            "MS PartnerPulse",
+            L.Language == AppLanguage.Tr
+                ? "Uygulama saatin yanında arka planda çalışıyor. Yeni indirme ve satışlarda bildirim alacaksınız; kapatmak için sağ tıklayıp Çıkış'a basın."
+                : "Running in the background tray for install/sales alerts. Right-click the tray icon and choose Exit to quit.");
     }
 
     public void ConfigureTrayActions(Action onOpen, Action onRefresh, Action onExit)
@@ -377,12 +408,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (ReferenceEquals(_selectedProduct, value)) return;
             _selectedProduct = value;
             OnPropertyChanged();
-            if (value != null && !IsLoading && !_suppressSelectionRefresh)
+            OnPropertyChanged(nameof(IsSelectedProductFavorite));
+            OnPropertyChanged(nameof(SelectedProductFavoriteGlyph));
+            if (value != null && !_suppressSelectionRefresh)
             {
                 _ = RefreshAsync();
             }
         }
     }
+
+    public bool IsSelectedProductFavorite => _selectedProduct?.IsFavorite == true;
+    public string SelectedProductFavoriteGlyph => IsSelectedProductFavorite ? "\uE735" : "\uE734";
 
     public DashboardSnapshot Snapshot
     {
@@ -405,6 +441,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(HasFailures));
             OnPropertyChanged(nameof(NetRevenueSummary));
             OnPropertyChanged(nameof(AcquisitionsDeltaText));
+            OnPropertyChanged(nameof(StorePageViewsFormatted));
+            OnPropertyChanged(nameof(ConversionRateFormatted));
             OnPropertyChanged(nameof(TotalUsageFormatted));
             OnPropertyChanged(nameof(AvgUsageFormatted));
             OnPropertyChanged(nameof(UsageSummaryText));
@@ -600,6 +638,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string AcquisitionsFormatted => Snapshot.TotalAcquisitions.ToString("N0");
     public string RevenueFormatted => $"${Snapshot.TotalAddOnRevenueUsd:0.00}";
     public string RatingFormatted => Snapshot.TotalReviews > 0 ? $"{Snapshot.AverageRating:0.0} ★" : "—";
+    public string StorePageViewsFormatted => Snapshot.StorePageViews.ToString("N0");
+    public string ConversionRateFormatted => Snapshot.StorePageViews > 0 && Snapshot.FunnelConvertedCount > 0
+        ? (L.Language == AppLanguage.Tr ? $"%{Snapshot.ConversionRatePercent:0.0}" : $"{Snapshot.ConversionRatePercent:0.0}%")
+        : "—";
     public string ActiveDevicesFormatted => Snapshot.ActiveDevicesOptIn.ToString("N0");
     public string TotalUsageFormatted => L.Language == AppLanguage.Tr ? $"{Snapshot.TotalUsageMinutes:0.#} dk" : $"{Snapshot.TotalUsageMinutes:0.#} min";
     public string AvgUsageFormatted => L.Language == AppLanguage.Tr ? $"{Snapshot.AvgUsageMinutesPerDevice:0.#} dk" : $"{Snapshot.AvgUsageMinutesPerDevice:0.#} min";
@@ -847,8 +889,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _suppressSelectionRefresh = true;
             try
             {
+                var ordered = OrderPortfolioApps(result.Apps);
                 Products.Clear();
-                foreach (var app in result.Apps)
+                foreach (var app in ordered)
                 {
                     Products.Add(app);
                 }
@@ -863,15 +906,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
                 _selectedProduct = Products[0];
                 OnPropertyChanged(nameof(SelectedProduct));
+                OnPropertyChanged(nameof(IsSelectedProductFavorite));
+                OnPropertyChanged(nameof(SelectedProductFavoriteGlyph));
             }
             finally
             {
                 _suppressSelectionRefresh = false;
             }
 
+            var targetProduct = _selectedProduct;
             var (startD, endD) = GetEffectiveDateRange();
-            Snapshot = await _apiClient.FetchDashboardAsync(creds, _selectedProduct.ProductId, _selectedProduct.DisplayName, startD, endD);
-            _credentialStore.SaveCachedSnapshot(Snapshot);
+            var fetched = await _apiClient.FetchDashboardAsync(creds, targetProduct.ProductId, targetProduct.DisplayName, startD, endD);
+            if (ReferenceEquals(_selectedProduct, targetProduct))
+            {
+                Snapshot = fetched;
+                _credentialStore.SaveCachedSnapshot(Snapshot);
+            }
             StatusMessage = FormatConnectionSuccessMessage(result);
 
             if (fromWizard)
@@ -892,6 +942,61 @@ public sealed class MainViewModel : INotifyPropertyChanged
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private List<AppPortfolioItem> OrderPortfolioApps(IEnumerable<AppPortfolioItem> source)
+    {
+        var list = source.ToList();
+        foreach (var app in list)
+        {
+            app.IsFavorite = !string.IsNullOrWhiteSpace(_favoriteProductId)
+                && app.ProductId.Equals(_favoriteProductId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return list
+            .OrderByDescending(a => a.IsFavorite)
+            .ThenByDescending(a => a.Status.Contains("In Microsoft Store", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void ToggleFavoriteProduct(AppPortfolioItem? item)
+    {
+        if (item == null) return;
+
+        bool makeFavorite = !item.IsFavorite;
+        _favoriteProductId = makeFavorite ? item.ProductId : string.Empty;
+        _credentialStore.SaveFavoriteProductId(_favoriteProductId);
+
+        _suppressSelectionRefresh = true;
+        try
+        {
+            foreach (var app in Products)
+            {
+                app.IsFavorite = makeFavorite && ReferenceEquals(app, item);
+            }
+
+            if (makeFavorite)
+            {
+                int idx = Products.IndexOf(item);
+                if (idx > 0)
+                {
+                    Products.Move(idx, 0);
+                }
+                _selectedProduct = item;
+                OnPropertyChanged(nameof(SelectedProduct));
+            }
+            OnPropertyChanged(nameof(IsSelectedProductFavorite));
+            OnPropertyChanged(nameof(SelectedProductFavoriteGlyph));
+        }
+        finally
+        {
+            _suppressSelectionRefresh = false;
+        }
+
+        if (makeFavorite && !string.Equals(Snapshot.ProductId, item.ProductId, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = RefreshAsync();
         }
     }
 
@@ -1140,6 +1245,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _apiClient.ClearCache();
         _credentialStore.Delete();
         ReplySupportEmail = string.Empty;
+        _favoriteProductId = string.Empty;
         OnPropertyChanged(nameof(HasSavedCredentials));
         TenantId = string.Empty;
         ClientId = string.Empty;
@@ -1275,6 +1381,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(AddOnCountSummary));
         OnPropertyChanged(nameof(NetRevenueSummary));
         OnPropertyChanged(nameof(AcquisitionsDeltaText));
+        OnPropertyChanged(nameof(StorePageViewsFormatted));
+        OnPropertyChanged(nameof(ConversionRateFormatted));
         OnPropertyChanged(nameof(TotalUsageFormatted));
         OnPropertyChanged(nameof(AvgUsageFormatted));
         OnPropertyChanged(nameof(UsageSummaryText));

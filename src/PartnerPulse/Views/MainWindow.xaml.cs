@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using PartnerPulse.Helpers;
@@ -9,6 +10,8 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private readonly bool _skipAutoInit;
+    private bool _forceExit;
+    private bool _shownTrayHint;
 
     public MainWindow() : this(skipAutoInit: false)
     {
@@ -23,16 +26,24 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         SourceInitialized += (_, _) => WindowBackdropHelper.ApplyTheme(this, _viewModel.IsDarkTheme);
+        Closing += OnWindowClosing;
         Closed += (_, _) => _viewModel.DisposeNotifications();
         _viewModel.ConfigureTrayActions(
             onOpen: () => Dispatcher.Invoke(() =>
             {
-                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
                 Show();
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
                 Activate();
+                Topmost = true;
+                Topmost = false;
+                Focus();
             }),
             onRefresh: () => Dispatcher.Invoke(async () => await _viewModel.RefreshAsync(forceRefresh: true)),
-            onExit: () => Dispatcher.Invoke(() => Application.Current.Shutdown()));
+            onExit: () => Dispatcher.Invoke(() =>
+            {
+                _forceExit = true;
+                Application.Current.Shutdown();
+            }));
         if (!_skipAutoInit)
         {
             Loaded += async (_, _) => await _viewModel.InitializeAsync();
@@ -40,6 +51,22 @@ public partial class MainWindow : Window
     }
 
     internal MainViewModel ViewModel => _viewModel;
+
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (_skipAutoInit || _forceExit || !_viewModel.IsNotificationsEnabled)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        Hide();
+        if (!_shownTrayHint)
+        {
+            _shownTrayHint = true;
+            _viewModel.NotifyMinimizedToTray();
+        }
+    }
 
     private void OnWindowDragOver(object sender, DragEventArgs e)
     {

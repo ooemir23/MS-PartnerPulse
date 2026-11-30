@@ -43,6 +43,10 @@ public sealed class NotificationService : IDisposable
         if (_disposed || _trayIcon == null) return;
 
         _trayIcon.DoubleClick += (_, _) => onOpen();
+        _trayIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) onOpen();
+        };
         _menu?.Dispose();
         _menu = new ContextMenuStrip();
         _menu.Items.Add("Aç / Open", null, (_, _) => onOpen());

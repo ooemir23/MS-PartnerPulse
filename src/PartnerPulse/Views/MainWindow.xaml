@@ -241,12 +241,67 @@
 
                 <!-- Top Header Bar -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
-                    <ComboBox DockPanel.Dock="Left"
-                              Width="195"
-                              Style="{DynamicResource ModernComboBox}"
-                              ItemsSource="{Binding Products}"
-                              SelectedItem="{Binding SelectedProduct, Mode=TwoWay}"
-                              DisplayMemberPath="DisplayLabel" />
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ComboBox Width="190"
+                                  Style="{DynamicResource ModernComboBox}"
+                                  ItemsSource="{Binding Products}"
+                                  SelectedItem="{Binding SelectedProduct, Mode=TwoWay}">
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="ComboBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="8,6" />
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel LastChildFill="True">
+                                        <Button DockPanel.Dock="Right"
+                                                Command="{Binding DataContext.ToggleFavoriteProductCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{Binding DataContext.L[FavoriteTooltip], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="4,1"
+                                                Margin="6,0,0,0"
+                                                Cursor="Hand">
+                                            <TextBlock Text="{Binding FavoriteGlyph}" FontSize="12">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button>
+                                        <TextBlock Text="{Binding DisplayLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Command="{Binding ToggleFavoriteProductCommand}"
+                                CommandParameter="{Binding SelectedProduct}"
+                                ToolTip="{Binding L[FavoriteTooltip]}"
+                                Style="{DynamicResource SecondaryButton}"
+                                Padding="8,7"
+                                Margin="4,0,6,0">
+                            <TextBlock Text="{Binding SelectedProductFavoriteGlyph}" FontSize="13">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelectedProductFavorite}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                    </StackPanel>
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,6,0">

@@ -106,7 +106,7 @@ public static class DemoDataService
                 new ReviewItem { Id = "d3", Date = endDate.AddDays(-5).ToString("yyyy-MM-dd"), Rating = 5, Title = "Reklamsız ve sade", Text = "İmsakiye ve oyun sessiz modu tam istediğim gibi.", ReviewerName = "Zeynep K.", Market = "TR", PackageVersion = "2.4.4.0" }
             };
 
-        return PartnerCenterApiClient.BuildSnapshot(
+        var snap = PartnerCenterApiClient.BuildSnapshot(
             productId,
             isSecondary ? "FocusTimer Pro (Demo)" : "PrayerBar (Demo)",
             days,
@@ -121,5 +121,11 @@ public static class DemoDataService
             totalUsageMinutes: isSecondary ? 540 : 216,
             avgUsageMinutesPerDevice: isSecondary ? 12.9 : 12.0,
             usageSessions: isSecondary ? 148 : 64);
+
+        snap.StorePageViews = snap.TotalAcquisitions * (isSecondary ? 4 : 6);
+        snap.FunnelAcquisitions = snap.TotalAcquisitions;
+        snap.FunnelInstalls = Math.Max(0, snap.TotalAcquisitions - 8);
+        snap.FunnelUsage = isSecondary ? 42 : 18;
+        return snap;
     }
 }

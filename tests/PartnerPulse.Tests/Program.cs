@@ -319,6 +319,17 @@ internal static class Program
             """{"Value":[{"failureName":"NullReferenceException","eventType":"Crash","osVersion":"Windows 11","packageVersion":"2.4.5.0","hitCount":3,"deviceCount":2}]}""");
         Assert(failures.Count == 1 && failures[0].HitCount == 3 && failures[0].DeviceCount == 2, "Failure hits parsing failed.");
 
+        var (pv, fa, fi, fu) = PartnerCenterApiClient.ParseFunnelMetricsJson(
+            """{"Value":[{"MetricType":"PageView","UserCount":"200"},{"MetricType":"Acquisition","UserCount":20},{"MetricType":"Install","UserCount":"18"},{"MetricType":"Usage","UserCount":12}]}""");
+        Assert(pv == 200 && fa == 20 && fi == 18 && fu == 12, "Funnel metrics parsing failed.");
+        var convSnap = new DashboardSnapshot { StorePageViews = 6, FunnelAcquisitions = 0, FunnelInstalls = 3, TotalAcquisitions = 11 };
+        Assert(Math.Abs(convSnap.ConversionRatePercent - 50.0) < 0.01, $"Expected 50.0% funnel conversion, got {convSnap.ConversionRatePercent}.");
+
+        var secondApp = vm.Products[1];
+        vm.ToggleFavoriteProductCommand.Execute(secondApp);
+        Assert(vm.Products[0] == secondApp && secondApp.IsFavorite, "ToggleFavoriteProductCommand must move favorited app to first position.");
+        Assert(store.LoadFavoriteProductId() == secondApp.ProductId, "Favorite product ID must persist in store.");
+
         if (File.Exists(emptyPath)) File.Delete(emptyPath);
     }
 }

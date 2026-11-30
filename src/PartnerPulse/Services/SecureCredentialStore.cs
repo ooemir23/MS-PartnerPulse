@@ -32,6 +32,7 @@ public sealed class SecureCredentialStore
     public string StoragePath => _storagePath;
     private string SnapshotCachePath => Path.ChangeExtension(_storagePath, ".snapshot.json");
     private string SupportEmailPath => Path.ChangeExtension(_storagePath, ".email.txt");
+    private string FavoriteProductPath => Path.ChangeExtension(_storagePath, ".favorite.txt");
 
     public bool HasSavedCredentials() => File.Exists(_storagePath);
 
@@ -55,6 +56,33 @@ public sealed class SecureCredentialStore
         {
             if (!File.Exists(SupportEmailPath)) return string.Empty;
             return File.ReadAllText(SupportEmailPath, Encoding.UTF8).Trim();
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    public void SaveFavoriteProductId(string productId)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(FavoriteProductPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(FavoriteProductPath, (productId ?? string.Empty).Trim(), Encoding.UTF8);
+        }
+        catch
+        {
+            // Non-fatal persistence failure.
+        }
+    }
+
+    public string LoadFavoriteProductId()
+    {
+        try
+        {
+            if (!File.Exists(FavoriteProductPath)) return string.Empty;
+            return File.ReadAllText(FavoriteProductPath, Encoding.UTF8).Trim();
         }
         catch
         {
@@ -137,6 +165,10 @@ public sealed class SecureCredentialStore
         if (File.Exists(SupportEmailPath))
         {
             File.Delete(SupportEmailPath);
+        }
+        if (File.Exists(FavoriteProductPath))
+        {
+            File.Delete(FavoriteProductPath);
         }
     }
 

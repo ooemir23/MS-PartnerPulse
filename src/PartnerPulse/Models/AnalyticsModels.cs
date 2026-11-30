@@ -4,8 +4,10 @@ using PartnerPulse.Helpers;
 
 namespace PartnerPulse.Models;
 
-public sealed class AppPortfolioItem
+public sealed class AppPortfolioItem : INotifyPropertyChanged
 {
+    private bool _isFavorite;
+
     public string ProductId { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string Status { get; set; } = "In Store";
@@ -13,11 +15,29 @@ public sealed class AppPortfolioItem
     public string LastPublishedDate { get; set; } = string.Empty;
     public string PendingSubmissionId { get; set; } = string.Empty;
 
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            if (_isFavorite == value) return;
+            _isFavorite = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FavoriteGlyph));
+        }
+    }
+
+    public string FavoriteGlyph => _isFavorite ? "\uE735" : "\uE734";
+
     public string DisplayLabel => string.IsNullOrWhiteSpace(DisplayName)
         ? ProductId
         : $"{DisplayName} ({ProductId})";
 
     public override string ToString() => DisplayLabel;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 public sealed class DailyMetricPoint
@@ -192,6 +212,14 @@ public sealed class DashboardSnapshot
     public int CrashHits { get; set; }
     public int HangHits { get; set; }
     public int FailureAffectedDevices { get; set; }
+    public int StorePageViews { get; set; }
+    public int FunnelAcquisitions { get; set; }
+    public int FunnelInstalls { get; set; }
+    public int FunnelUsage { get; set; }
+    public int FunnelConvertedCount => FunnelAcquisitions > 0 ? FunnelAcquisitions : FunnelInstalls;
+    public double ConversionRatePercent => StorePageViews > 0 && FunnelConvertedCount > 0
+        ? Math.Min(100.0, Math.Round(FunnelConvertedCount * 100.0 / StorePageViews, 1))
+        : 0.0;
     public int PreviousPeriodAcquisitions { get; set; }
     public decimal PreviousPeriodRevenueUsd { get; set; }
     public decimal EstimatedNetRevenueUsd => Math.Round(TotalAddOnRevenueUsd * 0.85m, 2);

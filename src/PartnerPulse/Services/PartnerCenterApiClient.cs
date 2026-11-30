@@ -44,6 +44,10 @@ public sealed class PartnerCenterApiClient
         double TotalUsageMinutes,
         double AvgUsageMinutes,
         int UsageSessions,
+        int FunnelPageViews,
+        int FunnelAcquisitions,
+        int FunnelInstalls,
+        int FunnelUsage,
         string Notice);
 
     private readonly ConcurrentDictionary<string, RawAnalyticsWindow> _rawCache = new(StringComparer.OrdinalIgnoreCase);
@@ -213,6 +217,7 @@ public sealed class PartnerCenterApiClient
         var reviewsUrl = $"{DevCenterBase}/v1.0/my/analytics/reviews?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var usageUrl = $"{DevCenterBase}/v1.0/my/analytics/usagemonthly?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var failureUrl = $"{DevCenterBase}/v1.0/my/analytics/failurehits?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
+        var funnelUrl = $"{DevCenterBase}/v1.0/my/analytics/funnel?applicationId={encodedId}&startDate={startStr}&endDate={endStr}";
 
         var acqRows = await GetPagedRowsAsync(acqUrl, token, ct);
 
@@ -267,6 +272,21 @@ public sealed class PartnerCenterApiClient
             // Failure hits may be empty or unavailable on new apps.
         }
 
+        int funnelViews = 0;
+        int funnelAcq = 0;
+        int funnelInstalls = 0;
+        int funnelUsage = 0;
+        try
+        {
+            var funnelJson = await GetStringAsync(funnelUrl, token, ct);
+            (funnelViews, funnelAcq, funnelInstalls, funnelUsage) = ParseFunnelMetricsJson(funnelJson);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch
+        {
+            // Funnel endpoint may return empty/unavailable on low-traffic apps.
+        }
+
         var window = new RawAnalyticsWindow(
             fetchStart,
             endDate,
@@ -280,6 +300,10 @@ public sealed class PartnerCenterApiClient
             totalUsageMinutes,
             avgUsageMinutes,
             usageSessions,
+            funnelViews,
+            funnelAcq,
+            funnelInstalls,
+            funnelUsage,
             string.Join(" ", notices));
 
         _rawCache[productId] = window;
@@ -328,6 +352,10 @@ public sealed class PartnerCenterApiClient
         snap.CrashHits = raw.Failures.Where(f => f.EventType.Contains("Crash", StringComparison.OrdinalIgnoreCase)).Sum(f => f.HitCount);
         snap.HangHits = raw.Failures.Where(f => f.EventType.Contains("Hang", StringComparison.OrdinalIgnoreCase)).Sum(f => f.HitCount);
         snap.FailureAffectedDevices = raw.Failures.Sum(f => f.DeviceCount);
+        snap.StorePageViews = raw.FunnelPageViews;
+        snap.FunnelAcquisitions = raw.FunnelAcquisitions;
+        snap.FunnelInstalls = raw.FunnelInstalls;
+        snap.FunnelUsage = raw.FunnelUsage;
         snap.PreviousPeriodAcquisitions = prevAcq;
         snap.PreviousPeriodRevenueUsd = prevRev;
         return snap;
@@ -491,6 +519,30 @@ public sealed class PartnerCenterApiClient
         }
 
         return list;
+    }
+
+    public static (int PageViews, int Acquisitions, int Installs, int Usage) ParseFunnelMetricsJson(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!TryGetArray(doc.RootElement, "Value", out var arr))
+        {
+            return (0, 0, 0, 0);
+        }
+
+        int views = 0, acq = 0, installs = 0, usage = 0;
+        foreach (var el in arr.EnumerateArray())
+        {
+            var type = GetString(el, "MetricType");
+            if (string.IsNullOrWhiteSpace(type)) type = GetString(el, "metricType");
+            int count = GetInt(el, "UserCount", "userCount", "Count", "count");
+
+            if (type.Equals("PageView", StringComparison.OrdinalIgnoreCase)) views += count;
+            else if (type.Equals("Acquisition", StringComparison.OrdinalIgnoreCase)) acq += count;
+            else if (type.Equals("Install", StringComparison.OrdinalIgnoreCase)) installs += count;
+            else if (type.Equals("Usage", StringComparison.OrdinalIgnoreCase)) usage += count;
+        }
+
+        return (views, acq, installs, usage);
     }
 
     public static IReadOnlyList<FailureHitItem> ParseFailureHitsJson(string json)
@@ -787,7 +839,7 @@ public sealed class PartnerCenterApiClient
                 retryAfterHeader = resp.Headers.RetryAfter?.Delta;
 
                 // Space out consecutive Partner Center requests to prevent 429 bursts.
-                _nextAllowedRequestAt = DateTimeOffset.UtcNow.AddMilliseconds(450);
+                _nextAllowedRequestAt = DateTimeOffset.UtcNow.AddMilliseconds(250);
 
                 if (resp.IsSuccessStatusCode)
                 {

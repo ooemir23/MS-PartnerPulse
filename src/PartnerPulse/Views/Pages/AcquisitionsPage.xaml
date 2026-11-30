@@ -14,6 +14,45 @@
             </StackPanel>
         </Border>
 
+        <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,16">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,12" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding L[FunnelTitle]}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSubtleBg}" BorderBrush="{DynamicResource AccentPrimary}" BorderThickness="1" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                        <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Typography.NumeralAlignment="Tabular">
+                            <Run Text="{Binding L[ConversionRateLabel], Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding ConversionRateFormatted, Mode=OneWay}" />
+                        </TextBlock>
+                    </Border>
+                </DockPanel>
+                <UniformGrid Columns="4">
+                    <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[FunnelPageViews]}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding StorePageViewsFormatted}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource AccentPrimary}" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[FunnelAcquisitions]}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Snapshot.FunnelAcquisitions}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[FunnelInstalls]}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Snapshot.FunnelInstalls}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource PositiveBrush}" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="{Binding L[FunnelUsage]}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Snapshot.FunnelUsage}" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
         <Grid Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
