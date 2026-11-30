@@ -45,8 +45,8 @@ public partial class App : Application
             {
                 ShowInTaskbar = false,
                 WindowStyle = WindowStyle.None,
-                Width = 1240,
-                Height = 780,
+                Width = 1366,
+                Height = 768,
                 Left = -20000,
                 Top = -20000
             };
@@ -63,8 +63,17 @@ public partial class App : Application
 
             win.ViewModel.EnterDemoDashboard();
             win.ViewModel.IsDarkTheme = true;
+            win.ViewModel.IsAcqDetailsOpen = true;
             CaptureWindow(win, Path.Combine(outputDir, "02_overview_dark.png"));
 
+            win.ViewModel.IsAcqDetailsOpen = false;
+            win.ViewModel.ActiveTab = "Acquisitions";
+            CaptureWindow(win, Path.Combine(outputDir, "05_acquisitions_dark.png"));
+
+            win.ViewModel.ActiveTab = "Reviews";
+            CaptureWindow(win, Path.Combine(outputDir, "06_reviews_dark.png"));
+
+            win.ViewModel.ActiveTab = "Overview";
             win.ViewModel.IsDarkTheme = false;
             CaptureWindow(win, Path.Combine(outputDir, "03_overview_light.png"));
 
