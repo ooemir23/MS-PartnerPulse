@@ -118,6 +118,15 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Store release tracking -->
+                        <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{Binding L[ReleaseTitle]}" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                <TextBlock Text="{Binding ReleaseStatusText}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="17" Margin="0,0,0,10" />
+                                <Button Content="{Binding L[BtnRefreshRelease]}" Command="{Binding RefreshReleaseStatusCommand}" Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+
                         <!-- Android app: QR + link only (Store-safe: no in-app download/install) -->
                         <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,12,0,0">
                             <DockPanel>

@@ -24,6 +24,9 @@ internal static class Program
         Run("MainViewModel first-run onboarding and transitions", TestMainViewModelOnboarding);
         Run("CredentialTransferCodec round-trip and checksum validation", TestTransferCodec);
         Run("AppUpdateParser newer-version and trusted-asset checks", TestAppUpdateParser);
+        Run("ReleaseStatusParser submission ids, status and version", TestReleaseStatusParser);
+        Run("MetricDeltaCalculator ignores rolling-window shrink", TestMetricDelta);
+        Run("LocalizationService TR/EN keys match", TestLocalizationParity);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -374,5 +377,63 @@ internal static class Program
         Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.1", good), current) == null, "Older version must not update.");
         Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.3", good, pre: true), current) == null, "Prerelease must be ignored.");
         Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.3", "https://evil.example/x.apk"), current) == null, "Untrusted URL must be rejected.");
+    }
+
+    private static void TestReleaseStatusParser()
+    {
+        var (pending, published) = ReleaseStatusParser.ParseApplication(
+            """{"pendingApplicationSubmission":{"id":"P1"},"lastPublishedApplicationSubmission":{"id":"L1"}}""");
+        Assert(pending == "P1" && published == "L1", "Submission ids must be parsed.");
+        var (none, live) = ReleaseStatusParser.ParseApplication("""{"lastPublishedApplicationSubmission":{"id":"L1"}}""");
+        Assert(none == null && live == "L1", "Missing pending submission must be null.");
+
+        var (status, errors) = ReleaseStatusParser.ParseStatus(
+            """{"status":"CertificationFailed","statusDetails":{"errors":[{"code":"x","details":"Bad manifest"}]}}""");
+        Assert(status == "CertificationFailed" && errors.Count == 1 && errors[0] == "Bad manifest", "Status and errors must be parsed.");
+        Assert(new ReleaseStatus { Status = status }.StateKey == "ReleaseStateFailed", "Failed status must map to the failed state.");
+        Assert(new ReleaseStatus { Status = "Certification" }.StateKey == "ReleaseStateCertification", "Certification must map to its state.");
+        Assert(new ReleaseStatus { Status = "Published" }.StateKey == "ReleaseStatePublished", "Published must map to its state.");
+
+        var version = ReleaseStatusParser.ParseVersion("""{"applicationPackages":[{"version":"1.0.0.0"},{"version":"1.0.3.0"}]}""");
+        Assert(version == "1.0.3.0", "Highest package version must win.");
+    }
+
+    private static void TestMetricDelta()
+    {
+        static DashboardSnapshot Snap(int[] acq, string[] reviewIds, int firstDay = 1)
+        {
+            var points = acq.Select((c, i) => new DailyMetricPoint { Date = new DateOnly(2026, 12, firstDay + i), Count = c }).ToList();
+            return new DashboardSnapshot
+            {
+                DailyAcquisitions = points,
+                Reviews = reviewIds.Select(id => new ReviewItem { Id = id }).ToList()
+            };
+        }
+
+        // Day 1 (5 installs) leaves the window, day 4 appears with 2 installs: total drops 12 -> 9 but 2 are new.
+        var before = MetricDeltaCalculator.CreateBaseline(Snap(new[] { 5, 4, 3 }, new[] { "r1" }));
+        var after = Snap(new[] { 4, 3, 2 }, new[] { "r1", "r2" }, firstDay: 2);
+        var delta = MetricDeltaCalculator.Compute(before, after);
+        Assert(delta.NewAcquisitions == 2, $"Expected 2 new installs, got {delta.NewAcquisitions}.");
+        Assert(delta.NewReviews == 1, $"Expected 1 new review, got {delta.NewReviews}.");
+
+        var same = MetricDeltaCalculator.Compute(MetricDeltaCalculator.CreateBaseline(after), after);
+        Assert(!same.Any, "Unchanged data must produce no alert.");
+    }
+
+    private static void TestLocalizationParity()
+    {
+        static HashSet<string> Keys(string field)
+        {
+            var dict = (Dictionary<string, string>)typeof(LocalizationService)
+                .GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+            return dict.Keys.ToHashSet();
+        }
+        var tr = Keys("TrStrings");
+        var en = Keys("EnStrings");
+        var missingEn = tr.Except(en).ToList();
+        var missingTr = en.Except(tr).ToList();
+        Assert(missingEn.Count == 0, "Missing in EN: " + string.Join(", ", missingEn));
+        Assert(missingTr.Count == 0, "Missing in TR: " + string.Join(", ", missingTr));
     }
 }

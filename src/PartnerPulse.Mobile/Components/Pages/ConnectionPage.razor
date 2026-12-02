@@ -2,18 +2,15 @@
 
 @{
     var s = Snapshot ?? State.Snapshot;
-    var isTr = State.L.Language == AppLanguage.Tr;
 }
 
 <!-- 1. Quick Setup via Desktop Transfer Code -->
 <div class="card">
     <div class="card-title">
-        <span>@(isTr ? "Masaüstü Koduyla Hızlı Kurulum" : "Quick Setup with Desktop Code")</span>
+        <span>@(State.L["QuickSetupTitle"])</span>
     </div>
     <p class="list-row-sub" style="margin:0 0 10px;">
-        @(isTr
-            ? "Windows PartnerPulse uygulamasındaki 'Hesap & Bağlantı > Mobil APK Aktarım Kodu' bölümünden aldığınız PP1... kodunu yapıştırın. Tüm ID ve Secret bilgileriniz otomatik aktarılır."
-            : "Paste the PP1... code from Windows PartnerPulse ('Account & Connect > Mobile APK Transfer Code'). All IDs and your Client Secret will be filled and saved automatically.")
+        @(State.L["QuickSetupDesc"])
     </p>
     <div class="field-group">
         <textarea class="textarea" @bind="_transferCode" placeholder="PP1...." disabled="@State.IsLoading"></textarea>
@@ -28,11 +25,11 @@
             @if (State.IsLoading)
             {
                 <span class="btn-spinner"></span>
-                <span>@(isTr ? "Bağlanılıyor... Lütfen bekleyin" : "Connecting... Please wait")</span>
+                <span>@(State.L["ConnectingWait"])</span>
             }
             else
             {
-                <span>@(isTr ? "Kodu Uygula ve Bağlan" : "Apply Code & Connect")</span>
+                <span>@(State.L["BtnApplyCode"])</span>
             }
         </button>
     </div>
@@ -44,7 +41,7 @@
     {
         <div class="banner info" style="margin-top:10px; display:flex; align-items:center; gap:8px;">
             <span class="btn-spinner" style="border-color: rgba(59,130,246,0.3); border-top-color: var(--accent);"></span>
-            <span>@(isTr ? "Kod doğrulanıyor ve Partner Center verileri çekiliyor..." : "Validating code and fetching Partner Center data...")</span>
+            <span>@(State.L["ValidatingCode"])</span>
         </div>
     }
 </div>
@@ -52,7 +49,7 @@
 <!-- 2. Connected Summary OR Manual Credential Form -->
 <div class="card">
     <div class="card-title">
-        <span>@(State.IsConnected ? State.L["ConnectedAccountTitle"] : (isTr ? "Manuel API Girişi" : "Manual API Entry"))</span>
+        <span>@(State.IsConnected ? State.L["ConnectedAccountTitle"] : (State.L["ManualEntryTitle"]))</span>
     </div>
 
     @if (State.IsConnected && !_showManualForm)
@@ -78,7 +75,7 @@
             <button class="btn btn-primary" @onclick="() => LoadFormForEdit()">@State.L["BtnEditConnection"]</button>
             <button class="btn btn-secondary" @onclick="State.SignOut">@State.L["BtnSignOut"]</button>
             <button class="btn btn-danger" @onclick="OnDeleteClick">
-                @(_confirmDelete ? (isTr ? "Emin misiniz? Tekrar dokunun" : "Sure? Tap again") : State.L["BtnDisconnect"])
+                @(_confirmDelete ? (State.L["ConfirmTapAgain"]) : State.L["BtnDisconnect"])
             </button>
         </div>
     }
@@ -106,7 +103,7 @@
                 @if (State.IsLoading)
                 {
                     <span class="btn-spinner"></span>
-                    <span>@(isTr ? "Bağlanılıyor... Lütfen bekleyin" : "Connecting... Please wait")</span>
+                    <span>@(State.L["ConnectingWait"])</span>
                 }
                 else
                 {
@@ -138,7 +135,50 @@
     </div>
 </div>
 
-<!-- 4. App version & updates -->
+<!-- 4. Store release tracking -->
+@if (State.IsConnected && !State.IsDemoMode && State.SelectedProduct != null)
+{
+    <div class="card">
+        <div class="card-title">
+            <span>@State.L["ReleaseTitle"]</span>
+            @if (State.Release != null)
+            {
+                <span class="kpi-delta" style="@(State.Release.IsFailed ? "color:var(--danger);" : "")">@State.L[State.Release.StateKey]</span>
+            }
+        </div>
+        @if (State.Release != null)
+        {
+            <div class="list-stack" style="margin-bottom:10px;">
+                <div class="list-row">
+                    <span class="list-row-sub">@State.L["ReleaseLive"]</span>
+                    <span class="list-row-val">@(string.IsNullOrEmpty(State.Release.LiveVersion) ? "—" : State.Release.LiveVersion)</span>
+                </div>
+                @if (State.Release.HasPending)
+                {
+                    <div class="list-row">
+                        <span class="list-row-sub">@State.L["ReleasePending"]</span>
+                        <span class="list-row-val">@State.Release.PendingVersion</span>
+                    </div>
+                }
+            </div>
+            @foreach (var err in State.Release.Errors)
+            {
+                <div class="banner error" style="margin-bottom:8px;">@err</div>
+            }
+        }
+        @if (!string.IsNullOrEmpty(State.ReleaseError))
+        {
+            <div class="banner error" style="margin-bottom:8px;">@State.ReleaseError</div>
+        }
+        <div class="btn-row">
+            <button class="btn btn-secondary" @onclick="State.RefreshReleaseAsync" disabled="@State.IsReleaseLoading">
+                @(State.IsReleaseLoading ? "…" : State.L["BtnRefreshRelease"])
+            </button>
+        </div>
+    </div>
+}
+
+<!-- 5. App version & updates -->
 <div class="card">
     <div class="card-title">
         <span>@State.L["AppVersionTitle"]</span>
@@ -151,7 +191,7 @@
     </div>
 </div>
 
-<!-- 5. App Health & Failures -->
+<!-- 6. App Health & Failures -->
 <div class="card">
     <div class="card-title">
         <span>@State.L["HealthTitle"]</span>

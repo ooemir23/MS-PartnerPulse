@@ -1,0 +1,66 @@
+name: Release Android APK
+
+# Push a tag like v1.0.4 -> tests, signed APK build, GitHub release with PartnerPulse-android.apk
+# (the exact asset name the in-app updater and the desktop QR link look for).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Require signing secrets
+        shell: pwsh
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # Without them the build would silently fall back to the debug key and break in-app updates.
+          if (-not $env:KS -or -not $env:PW) { throw "Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are required." }
+
+      - name: Run tests
+        run: dotnet run --project tests/PartnerPulse.Tests -c Release
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Restore signing key
+        shell: pwsh
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "signing"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          [IO.File]::WriteAllBytes("$dir\release.keystore", [Convert]::FromBase64String($env:KS))
+          # apksigner "file:" reads the store password from line 1 and the key password from line 2.
+          [IO.File]::WriteAllText("$dir\pass.txt", "$($env:PW)`n$($env:PW)`n")
+          "SIGNING_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build signed APK
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $code = [int]$env:GITHUB_RUN_NUMBER + 100   # must always exceed the previous versionCode
+          dotnet publish src/PartnerPulse.Mobile/PartnerPulse.Mobile.csproj -c Release -f net10.0-android `
+            -p:ApplicationDisplayVersion=$version -p:ApplicationVersion=$code `
+            -p:PartnerPulseKeystore="$env:SIGNING_DIR\release.keystore" `
+            -p:PartnerPulseKeystorePassFile="$env:SIGNING_DIR\pass.txt"
+          Copy-Item src/PartnerPulse.Mobile/bin/Release/net10.0-android/publish/com.ooeco.partnerpulse-Signed.apk PartnerPulse-android.apk
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" PartnerPulse-android.apk --title "${{ github.ref_name }}" --generate-notes --verify-tag

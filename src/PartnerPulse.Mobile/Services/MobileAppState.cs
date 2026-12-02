@@ -67,6 +67,32 @@ public sealed class MobileAppState
 
     public PartnerCredentials? ActiveCredentials => _activeCredentials;
 
+    public ReleaseStatus? Release { get; private set; }
+    public string ReleaseError { get; private set; } = string.Empty;
+    public bool IsReleaseLoading { get; private set; }
+
+    public async Task RefreshReleaseAsync()
+    {
+        if (_activeCredentials == null || SelectedProduct == null || IsDemoMode || IsCsvMode || IsReleaseLoading) return;
+        IsReleaseLoading = true;
+        ReleaseError = string.Empty;
+        Notify();
+        try
+        {
+            Release = await _apiClient.GetReleaseStatusAsync(_activeCredentials, SelectedProduct.ProductId);
+        }
+        catch (Exception ex)
+        {
+            Release = null;
+            ReleaseError = string.Format(L["ReleaseUnavailable"], ex.Message);
+        }
+        finally
+        {
+            IsReleaseLoading = false;
+            Notify();
+        }
+    }
+
     public AppUpdateInfo? AvailableUpdate { get; private set; }
     public bool IsUpdating { get; private set; }
     public string CurrentVersionText => AppUpdateService.CurrentVersion.ToString(3);
@@ -113,7 +139,7 @@ public sealed class MobileAppState
         get
         {
             if (IsInitializing || (IsLoading && !IsConnected && !IsDemoMode))
-                return L.Language == AppLanguage.Tr ? "Bağlanıyor..." : "Connecting...";
+                return L["ModeConnecting"];
             if (IsCsvMode) return L["ModeCsv"];
             if (IsConnected && !IsDemoMode) return L["ModeLive"];
             return L["ModeDemo"];
@@ -252,9 +278,7 @@ public sealed class MobileAppState
     {
         if (!creds.IsValid())
         {
-            ErrorMessage = L.Language == AppLanguage.Tr
-                ? "Tenant ID, Client ID ve Client Secret zorunludur."
-                : "Tenant ID, Client ID, and Client Secret are required.";
+            ErrorMessage = L["CredsRequired"];
             Notify();
             return (false, ErrorMessage);
         }
@@ -303,7 +327,7 @@ public sealed class MobileAppState
 
             await RefreshInternalAsync(forceRefresh: true);
             StartBackgroundMonitor();
-            StatusMessage = L.Language == AppLanguage.Tr ? "Partner Center bağlantısı aktif." : "Partner Center connected.";
+            StatusMessage = L["ConnectedOk"];
             return (true, StatusMessage);
         }
         catch (Exception ex)
@@ -450,7 +474,7 @@ public sealed class MobileAppState
             IsDemoMode = false;
             Snapshot = parsed;
             ErrorMessage = string.Empty;
-            StatusMessage = L.Language == AppLanguage.Tr ? $"{result.FileName} içe aktarıldı." : $"{result.FileName} imported.";
+            StatusMessage = string.Format(L["CsvImported"], result.FileName);
             Notify();
         }
         catch (Exception ex)
@@ -468,7 +492,7 @@ public sealed class MobileAppState
     {
         if (string.IsNullOrWhiteSpace(responseText))
         {
-            return (false, L.Language == AppLanguage.Tr ? "Yanıt metni boş olamaz." : "Reply text cannot be empty.");
+            return (false, L["ReplyEmpty"]);
         }
 
         if (!string.IsNullOrWhiteSpace(supportEmail) && !System.Net.Mail.MailAddress.TryCreate(supportEmail.Trim(), out _))
@@ -485,7 +509,7 @@ public sealed class MobileAppState
             review.DeveloperResponseText = responseText.Trim();
             review.ResponseDate = DateTime.Now.ToString("yyyy-MM-dd");
             Notify();
-            return (true, L.Language == AppLanguage.Tr ? "Demo modunda yanıt önizlendi." : "Reply previewed in Demo mode.");
+            return (true, L["ReplyDemoPreview"]);
         }
 
         try
@@ -503,7 +527,7 @@ public sealed class MobileAppState
             review.DeveloperResponseText = responseText.Trim();
             review.ResponseDate = DateTime.Now.ToString("yyyy-MM-dd");
             Notify();
-            return (true, L.Language == AppLanguage.Tr ? "Yanıt gönderildi." : "Reply sent.");
+            return (true, L["ReplySent"]);
         }
         catch (Exception ex)
         {
@@ -520,15 +544,13 @@ public sealed class MobileAppState
             _store.SaveIsNotificationsEnabled(granted);
             if (granted) StartBackgroundMonitor();
             StatusMessage = granted
-                ? (L.Language == AppLanguage.Tr ? "İndirme ve abonelik bildirimleri açıldı." : "Install & subscription notifications enabled.")
-                : (L.Language == AppLanguage.Tr ? "Bildirim izni verilmedi (Android Ayarlarından açabilirsiniz)." : "Notification permission not granted.");
+                ? (L["NotifEnabled"])
+                : (L["NotifPermissionDenied"]);
             if (granted)
             {
                 _notifications.ShowAlert(
                     "MS PartnerPulse",
-                    L.Language == AppLanguage.Tr
-                        ? "Bildirimler aktif. Yeni indirme veya abonelik geldiğinde uyarı alacaksınız."
-                        : "Alerts active. You will be notified on new installs or subscriptions.");
+                    L["NotifWelcome"]);
             }
         }
         else
@@ -536,7 +558,7 @@ public sealed class MobileAppState
             IsNotificationsEnabled = false;
             _store.SaveIsNotificationsEnabled(false);
             StopBackgroundMonitor();
-            StatusMessage = L.Language == AppLanguage.Tr ? "Bildirimler kapatıldı." : "Notifications disabled.";
+            StatusMessage = L["NotifDisabled"];
         }
         Notify();
     }
@@ -579,27 +601,42 @@ public sealed class MobileAppState
         var end = DateOnly.FromDateTime(DateTime.UtcNow.Date);
         var snapshot = await _apiClient.FetchDashboardAsync(creds, productId, productName, end.AddDays(-BackgroundRangeDays + 1), end, ct, forceRefresh: true);
         CheckAndNotifyMetricChanges(snapshot);
+
+        try
+        {
+            CheckAndNotifyReleaseChange(await _apiClient.GetReleaseStatusAsync(creds, productId, ct), productName);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { /* Submission API not available for this account: release alerts are optional */ }
+    }
+
+    private void CheckAndNotifyReleaseChange(ReleaseStatus status, string productName)
+    {
+        var state = $"{status.Status}|{status.PendingVersion}|{status.LiveVersion}";
+        var previous = _store.LoadLastRelease(status.ProductId);
+        _store.SaveLastRelease(status.ProductId, state);
+        if (previous == null || previous == state) return; // first check only records the state
+
+        var version = status.HasPending ? status.PendingVersion : status.LiveVersion;
+        var detail = L[status.StateKey] + (status.IsFailed && status.Errors.Count > 0 ? $" — {status.Errors[0]}" : string.Empty);
+        _notifications.ShowAlert(productName, string.Format(L["ReleaseNotifChanged"], version, detail));
     }
 
     private void CheckAndNotifyMetricChanges(DashboardSnapshot current)
     {
         if (string.IsNullOrWhiteSpace(current.ProductId)) return;
 
-        var previous = _store.LoadLastMetrics(current.ProductId, BackgroundRangeDays);
-        _store.SaveLastMetrics(current.ProductId, BackgroundRangeDays, current.TotalAcquisitions, current.TotalAddOnQuantity, current.TotalReviews);
-        if (previous == null) return;
+        var previous = _store.LoadBaseline(current.ProductId);
+        _store.SaveBaseline(current.ProductId, MetricDeltaCalculator.CreateBaseline(current));
+        if (previous == null) return; // first check only records the baseline
 
-        var acqDiff = current.TotalAcquisitions - previous.Value.Acquisitions;
-        var addOnDiff = current.TotalAddOnQuantity - previous.Value.AddOnQty;
-        var revDiff = current.TotalReviews - previous.Value.Reviews;
+        var delta = MetricDeltaCalculator.Compute(previous, current);
+        if (!delta.Any) return;
 
-        if (acqDiff <= 0 && addOnDiff <= 0 && revDiff <= 0) return;
-
-        bool isTr = L.Language == AppLanguage.Tr;
         var parts = new List<string>();
-        if (acqDiff > 0) parts.Add(isTr ? $"+{acqDiff} yeni indirme" : $"+{acqDiff} new install(s)");
-        if (addOnDiff > 0) parts.Add(isTr ? $"+{addOnDiff} Pro/abonelik satışı" : $"+{addOnDiff} Pro/subscription sale(s)");
-        if (revDiff > 0) parts.Add(isTr ? $"+{revDiff} yeni yorum" : $"+{revDiff} new review(s)");
+        if (delta.NewAcquisitions > 0) parts.Add(string.Format(L["NotifNewInstalls"], delta.NewAcquisitions));
+        if (delta.NewAddOns > 0) parts.Add(string.Format(L["NotifNewSales"], delta.NewAddOns));
+        if (delta.NewReviews > 0) parts.Add(string.Format(L["NotifNewReviews"], delta.NewReviews));
 
         var appTitle = string.IsNullOrWhiteSpace(current.ProductName) ? "MS PartnerPulse" : current.ProductName;
         _notifications.ShowAlert(appTitle, string.Join(" · ", parts));

@@ -133,10 +133,10 @@
         <div class="connecting-overlay">
             <div class="boot-spinner" style="width:32px; height:32px;"></div>
             <div style="font-size:15px; font-weight:700;">
-                @(State.L.Language == AppLanguage.Tr ? "Hesabınıza bağlanılıyor..." : "Connecting to your account...")
+                @(State.L["ConnectingTitle"])
             </div>
             <div class="list-row-sub">
-                @(State.L.Language == AppLanguage.Tr ? "Güncel Microsoft Partner Center verileri çekiliyor." : "Fetching latest Microsoft Partner Center data.")
+                @(State.L["ConnectingDesc"])
             </div>
         </div>
     }

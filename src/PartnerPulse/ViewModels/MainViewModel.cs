@@ -197,6 +197,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         CopyTransferCodeCommand = new RelayCommand(_ => CopyTransferCode());
         ToggleShowTransferCodeCommand = new RelayCommand(_ => ShowTransferCode = !ShowTransferCode);
         ToggleTransferQrCommand = new RelayCommand(_ => ToggleTransferQr());
+        RefreshReleaseStatusCommand = new RelayCommand(async _ => await RefreshReleaseStatusAsync());
         _transferQrHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _transferQrHideTimer.Tick += (_, _) => HideTransferQr();
     }
@@ -235,6 +236,39 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand CopyTransferCodeCommand { get; }
     public ICommand ToggleShowTransferCodeCommand { get; }
     public ICommand ToggleTransferQrCommand { get; }
+    public ICommand RefreshReleaseStatusCommand { get; }
+
+    private string _releaseStatusText = string.Empty;
+    public string ReleaseStatusText
+    {
+        get => _releaseStatusText;
+        private set { _releaseStatusText = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>Reads the Store submission state of the selected app (live version, pending submission, rejection reasons).</summary>
+    private async Task RefreshReleaseStatusAsync()
+    {
+        var creds = _credentialStore.Load();
+        if (creds == null || !creds.IsValid() || SelectedProduct == null)
+        {
+            ReleaseStatusText = L["TransferCodeMissingCreds"];
+            return;
+        }
+
+        try
+        {
+            var status = await _apiClient.GetReleaseStatusAsync(creds, SelectedProduct.ProductId);
+            var lines = new List<string> { $"{L[status.StateKey]}" };
+            if (status.LiveVersion.Length > 0) lines.Add($"{L["ReleaseLive"]}: {status.LiveVersion}");
+            if (status.HasPending) lines.Add($"{L["ReleasePending"]}: {status.PendingVersion}");
+            lines.AddRange(status.Errors);
+            ReleaseStatusText = string.Join(Environment.NewLine, lines);
+        }
+        catch (Exception ex)
+        {
+            ReleaseStatusText = string.Format(L["ReleaseUnavailable"], ex.Message);
+        }
+    }
 
     // The QR holds the client secret: shown only on demand and auto-hidden after 60 s.
     private readonly DispatcherTimer _transferQrHideTimer;
@@ -1431,16 +1465,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         bool isTr = L.Language == AppLanguage.Tr;
         var alerts = new List<string>();
 
-        int addOnDiff = current.TotalAddOnQuantity - previous.TotalAddOnQuantity;
-        decimal revDiff = current.TotalAddOnRevenueUsd - previous.TotalAddOnRevenueUsd;
-        if (addOnDiff > 0 || revDiff > 0m)
+        // Per-day comparison (see MetricDeltaCalculator): rolling-window totals shrink and hide new sales.
+        var delta0 = MetricDeltaCalculator.Compute(MetricDeltaCalculator.CreateBaseline(previous), current);
+        int addOnDiff = delta0.NewAddOns;
+        decimal revDiff = Math.Max(0m, current.TotalAddOnRevenueUsd - previous.TotalAddOnRevenueUsd);
+        if (addOnDiff > 0)
         {
             alerts.Add(isTr
                 ? $"Yeni Pro / Abone satışı! (+{Math.Max(1, addOnDiff)} adet, +${Math.Max(0m, revDiff):0.00})"
                 : $"New Pro / Subscription sale! (+{Math.Max(1, addOnDiff)} order, +${Math.Max(0m, revDiff):0.00})");
         }
 
-        int acqDiff = current.TotalAcquisitions - previous.TotalAcquisitions;
+        var delta = MetricDeltaCalculator.Compute(MetricDeltaCalculator.CreateBaseline(previous), current);
+        int acqDiff = delta.NewAcquisitions;
         if (acqDiff > 0)
         {
             alerts.Add(isTr
@@ -1448,7 +1485,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 : $"+{acqDiff} new install(s) (Total: {current.TotalAcquisitions})");
         }
 
-        int revCountDiff = current.TotalReviews - previous.TotalReviews;
+        int revCountDiff = delta.NewReviews;
         if (revCountDiff > 0)
         {
             alerts.Add(isTr

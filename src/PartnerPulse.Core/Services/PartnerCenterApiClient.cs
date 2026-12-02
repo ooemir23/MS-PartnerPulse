@@ -162,6 +162,32 @@ public sealed class PartnerCenterApiClient
         }
     }
 
+    /// <summary>Store release state: pending submission if any, else the live one. Needs the Submission API (Manager role).</summary>
+    public async Task<ReleaseStatus> GetReleaseStatusAsync(PartnerCredentials creds, string productId, CancellationToken ct = default)
+    {
+        var token = await AcquireAccessTokenAsync(creds, ct);
+        var id = Uri.EscapeDataString(productId);
+        var app = $"{DevCenterBase}/v1.0/my/applications/{id}";
+
+        var (pendingId, publishedId) = ReleaseStatusParser.ParseApplication(await GetStringAsync(app, token, ct));
+        var result = new ReleaseStatus { ProductId = productId, Status = "Published" };
+
+        if (publishedId != null)
+        {
+            result.LiveVersion = ReleaseStatusParser.ParseVersion(await GetStringAsync($"{app}/submissions/{publishedId}", token, ct));
+        }
+
+        if (pendingId != null)
+        {
+            result.HasPending = true;
+            var (status, errors) = ReleaseStatusParser.ParseStatus(await GetStringAsync($"{app}/submissions/{pendingId}/status", token, ct));
+            result.Status = status;
+            result.Errors = errors;
+            result.PendingVersion = ReleaseStatusParser.ParseVersion(await GetStringAsync($"{app}/submissions/{pendingId}", token, ct));
+        }
+        return result;
+    }
+
     public async Task<IReadOnlyList<AppPortfolioItem>> GetApplicationsAsync(string accessToken, CancellationToken ct = default)
     {
         var raw = await GetStringAsync($"{DevCenterBase}/v1.0/my/applications", accessToken, ct);

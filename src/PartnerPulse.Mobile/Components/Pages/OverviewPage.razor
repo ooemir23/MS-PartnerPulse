@@ -7,9 +7,9 @@
 @if (!State.IsInitializing && !State.IsLoading && !State.IsConnected && State.IsDemoMode)
 {
     <div class="banner info" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <span>@(State.L.Language == AppLanguage.Tr ? "Demo verisi gösteriliyor. Masaüstü kodunuzla bağlanın." : "Showing demo data. Connect with your desktop code.")</span>
+        <span>@(State.L["DemoBanner"])</span>
         <button class="btn btn-primary" style="height:32px; padding:0 10px; font-size:12px;" @onclick='() => State.SetTab("Connection")'>
-            @(State.L.Language == AppLanguage.Tr ? "Bağlan" : "Connect")
+            @(State.L["BtnConnectShort"])
         </button>
     </div>
 }

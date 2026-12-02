@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PartnerPulse.Helpers;
 using PartnerPulse.Models;
 
 namespace PartnerPulse.Mobile.Services;
@@ -68,27 +69,31 @@ public sealed class MobileCredentialStore
     public bool LoadIsNotificationsEnabled() => Preferences.Default.Get(KeyNotifications, true);
     public void SaveIsNotificationsEnabled(bool enabled) => Preferences.Default.Set(KeyNotifications, enabled);
 
-    public (int Acquisitions, int AddOnQty, int Reviews)? LoadLastMetrics(string productId, int rangeDays)
+    // Baseline = what was already counted (per-day totals + seen review ids). Kept in a file: it can exceed Preferences' comfortable size.
+    private static string BaselinePath(string productId)
+        => Path.Combine(FileSystem.AppDataDirectory, $"baseline_{Uri.EscapeDataString(productId)}.json");
+
+    public MetricBaseline? LoadBaseline(string productId)
     {
-        var key = $"partnerpulse.baseline.{productId}.{rangeDays}";
-        var raw = Preferences.Default.Get(key, string.Empty);
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        var parts = raw.Split('|');
-        if (parts.Length == 3
-            && int.TryParse(parts[0], out var acq)
-            && int.TryParse(parts[1], out var addOn)
-            && int.TryParse(parts[2], out var rev))
+        try
         {
-            return (acq, addOn, rev);
+            var path = BaselinePath(productId);
+            return File.Exists(path) ? JsonSerializer.Deserialize<MetricBaseline>(File.ReadAllText(path)) : null;
         }
-        return null;
+        catch
+        {
+            return null;
+        }
     }
 
-    public void SaveLastMetrics(string productId, int rangeDays, int acquisitions, int addOnQty, int reviews)
+    public void SaveBaseline(string productId, MetricBaseline baseline)
     {
-        var key = $"partnerpulse.baseline.{productId}.{rangeDays}";
-        Preferences.Default.Set(key, $"{acquisitions}|{addOnQty}|{reviews}");
+        try { File.WriteAllText(BaselinePath(productId), JsonSerializer.Serialize(baseline)); }
+        catch { /* Non-fatal: next check re-baselines */ }
     }
+
+    public string? LoadLastRelease(string productId) => Preferences.Default.Get($"partnerpulse.release.{productId}", (string?)null);
+    public void SaveLastRelease(string productId, string state) => Preferences.Default.Set($"partnerpulse.release.{productId}", state);
 
     public void SaveSnapshotCache(DashboardSnapshot snapshot)
     {

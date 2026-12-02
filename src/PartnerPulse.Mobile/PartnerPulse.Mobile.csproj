@@ -12,9 +12,9 @@
 
     <ApplicationTitle>MS PartnerPulse</ApplicationTitle>
     <ApplicationId>com.ooeco.partnerpulse</ApplicationId>
-    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>1.0.4</ApplicationDisplayVersion>
     <!-- Bump both on every release: the updater compares DisplayVersion with the GitHub tag, Android requires a higher ApplicationVersion. -->
-    <ApplicationVersion>4</ApplicationVersion>
+    <ApplicationVersion>5</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
