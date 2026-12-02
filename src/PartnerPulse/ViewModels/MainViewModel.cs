@@ -196,6 +196,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         FinishOnboardingCommand = new RelayCommand(_ => { ShowOnboarding = false; ActiveTab = "Overview"; });
         CopyTransferCodeCommand = new RelayCommand(_ => CopyTransferCode());
         ToggleShowTransferCodeCommand = new RelayCommand(_ => ShowTransferCode = !ShowTransferCode);
+        ToggleTransferQrCommand = new RelayCommand(_ => ToggleTransferQr());
+        _transferQrHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _transferQrHideTimer.Tick += (_, _) => HideTransferQr();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -231,6 +234,43 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand FinishOnboardingCommand { get; }
     public ICommand CopyTransferCodeCommand { get; }
     public ICommand ToggleShowTransferCodeCommand { get; }
+    public ICommand ToggleTransferQrCommand { get; }
+
+    // The QR holds the client secret: shown only on demand and auto-hidden after 60 s.
+    private readonly DispatcherTimer _transferQrHideTimer;
+    private ImageSource? _transferQrImage;
+    public ImageSource? TransferQrImage => _transferQrImage;
+    public bool IsTransferQrVisible => _transferQrImage != null;
+
+    private void ToggleTransferQr()
+    {
+        if (IsTransferQrVisible)
+        {
+            HideTransferQr();
+            return;
+        }
+
+        var creds = _credentialStore.Load();
+        if (creds == null || !creds.IsValid())
+        {
+            ErrorMessage = L["TransferCodeMissingCreds"];
+            return;
+        }
+
+        _transferQrImage = CreateQrImage(CredentialTransferCodec.Encode(creds));
+        _transferQrHideTimer.Stop();
+        _transferQrHideTimer.Start();
+        OnPropertyChanged(nameof(TransferQrImage));
+        OnPropertyChanged(nameof(IsTransferQrVisible));
+    }
+
+    private void HideTransferQr()
+    {
+        _transferQrHideTimer.Stop();
+        _transferQrImage = null;
+        OnPropertyChanged(nameof(TransferQrImage));
+        OnPropertyChanged(nameof(IsTransferQrVisible));
+    }
 
     private ImageSource? _androidAppQrImage;
 

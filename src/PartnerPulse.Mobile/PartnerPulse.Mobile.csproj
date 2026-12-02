@@ -12,9 +12,9 @@
 
     <ApplicationTitle>MS PartnerPulse</ApplicationTitle>
     <ApplicationId>com.ooeco.partnerpulse</ApplicationId>
-    <ApplicationDisplayVersion>1.0.2</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
     <!-- Bump both on every release: the updater compares DisplayVersion with the GitHub tag, Android requires a higher ApplicationVersion. -->
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationVersion>4</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
@@ -46,9 +46,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-    <!-- Pinned to match androidx.core pulled in by Work.Runtime; otherwise D8 fails with duplicate classes. -->
+    <!-- Core.Ktx / Fragment.Ktx pinned to match androidx.core / fragment pulled in by Work.Runtime and Code.Scanner; otherwise D8 fails with duplicate classes. -->
     <PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.1" />
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.0" />
     <PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.12.0" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
   </ItemGroup>
 
   <ItemGroup>

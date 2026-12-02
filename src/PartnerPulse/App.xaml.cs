@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -11,6 +12,12 @@ namespace PartnerPulse;
 
 public partial class App : Application
 {
+    private const string SingleInstanceMutexName = @"Local\PartnerPulse.SingleInstance.v1";
+    private const string ActivateEventName = @"Local\PartnerPulse.ActivateEvent.v1";
+
+    private Mutex? _instanceMutex;
+    private EventWaitHandle? _activateEvent;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -31,9 +38,80 @@ public partial class App : Application
             return;
         }
 
+        _instanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var createdNew);
+        if (!createdNew)
+        {
+            try
+            {
+                using var existingEvent = EventWaitHandle.OpenExisting(ActivateEventName);
+                existingEvent.Set();
+            }
+            catch
+            {
+                // Existing instance may still be initializing or shutting down.
+            }
+
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            Shutdown(0);
+            return;
+        }
+
+        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+        var watcherThread = new Thread(WaitForActivationSignal)
+        {
+            IsBackground = true,
+            Name = "PartnerPulse.SingleInstanceActivation"
+        };
+        watcherThread.Start();
+
         var mainWindow = new MainWindow();
         MainWindow = mainWindow;
         mainWindow.Show();
+    }
+
+    private void WaitForActivationSignal()
+    {
+        while (_activateEvent != null)
+        {
+            try
+            {
+                if (!_activateEvent.WaitOne()) continue;
+            }
+            catch (ObjectDisposedException)
+            {
+                break;
+            }
+
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (MainWindow == null) return;
+                if (!MainWindow.IsVisible) MainWindow.Show();
+                if (MainWindow.WindowState == WindowState.Minimized)
+                {
+                    MainWindow.WindowState = WindowState.Normal;
+                }
+                MainWindow.Activate();
+                MainWindow.Topmost = true;
+                MainWindow.Topmost = false;
+                MainWindow.Focus();
+            });
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _activateEvent?.Dispose();
+        _activateEvent = null;
+
+        if (_instanceMutex != null)
+        {
+            try { _instanceMutex.ReleaseMutex(); } catch { }
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+        }
+
+        base.OnExit(e);
     }
 
     private void RenderPreviews(string outputDir)

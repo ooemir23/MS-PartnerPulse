@@ -18,8 +18,13 @@
     <div class="field-group">
         <textarea class="textarea" @bind="_transferCode" placeholder="PP1...." disabled="@State.IsLoading"></textarea>
     </div>
+    <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn btn-primary btn-full" @onclick="ScanQrAsync" disabled="@State.IsLoading">
+            <span>📷 @State.L["BtnScanQr"]</span>
+        </button>
+    </div>
     <div class="btn-row">
-        <button class="btn btn-primary btn-full" @onclick="ApplyCodeAsync" disabled="@State.IsLoading">
+        <button class="btn btn-secondary btn-full" @onclick="ApplyCodeAsync" disabled="@State.IsLoading">
             @if (State.IsLoading)
             {
                 <span class="btn-spinner"></span>
@@ -240,6 +245,25 @@
         {
             _localCodeError = msg;
         }
+    }
+
+    private async Task ScanQrAsync()
+    {
+        _localCodeError = string.Empty;
+        string? scanned;
+        try
+        {
+            scanned = await QrScanner.ScanAsync();
+        }
+        catch
+        {
+            _localCodeError = State.L["ScanQrUnavailable"];
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(scanned)) return; // user cancelled
+
+        _transferCode = scanned;
+        await ApplyCodeAsync();
     }
 
     private async Task SaveManualAsync()
