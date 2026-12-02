@@ -320,7 +320,9 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["GenderFemale"] = "Kadın",
         ["UnknownLabel"] = "Bilinmiyor",
         ["SourceNote"] = "Microsoft API'si dış sitenin adını (referrer) vermez. 'Store web sitesi' Store'un web sayfası üzerinden gelenleri, bağlantıyla gelenler dahil, gösterir.",
-        ["DemographicsNote"] = "Yaş ve cinsiyet yalnızca bu bilgiyi paylaşan kullanıcılar için gelir; çoğu 'Bilinmiyor' çıkabilir."
+        ["DemographicsNote"] = "Yaş ve cinsiyet yalnızca bu bilgiyi paylaşan kullanıcılar için gelir; çoğu 'Bilinmiyor' çıkabilir.",
+        ["MarketsShowAll"] = "Tüm ülkeleri göster ({0})",
+        ["MarketsShowLess"] = "Daha az göster"
     };
 
     private static readonly Dictionary<string, string> EnStrings = new()
@@ -594,6 +596,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["GenderFemale"] = "Female",
         ["UnknownLabel"] = "Unknown",
         ["SourceNote"] = "The Microsoft API does not name the external site (referrer). 'Store website' counts people who came through the Store web page, including via links.",
-        ["DemographicsNote"] = "Age and gender only exist for users who share them; many will show as 'Unknown'."
+        ["DemographicsNote"] = "Age and gender only exist for users who share them; many will show as 'Unknown'.",
+        ["MarketsShowAll"] = "Show all countries ({0})",
+        ["MarketsShowLess"] = "Show less"
     };
 }

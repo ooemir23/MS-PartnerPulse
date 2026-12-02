@@ -660,8 +660,7 @@ public sealed class PartnerCenterApiClient
                 SharePercent = totalAcq > 0 ? g.Sum(x => x.Quantity) * 100.0 / totalAcq : 0
             })
             .OrderByDescending(m => m.Count)
-            .Take(10)
-            .ToList();
+            .ToList(); // all markets: a country must never silently disappear from the list
 
         var clients = acqRows
             .GroupBy(r => r.StoreClient)

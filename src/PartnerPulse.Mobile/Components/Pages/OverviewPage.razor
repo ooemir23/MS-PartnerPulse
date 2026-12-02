@@ -94,7 +94,7 @@
     else
     {
         <div class="list-stack">
-            @foreach (var m in s.Markets.Take(6))
+            @foreach (var m in (_showAllMarkets ? s.Markets : s.Markets.Take(6)))
             {
                 <div class="list-row">
                     <div class="list-row-left">
@@ -110,9 +110,16 @@
                 </div>
             }
         </div>
+        @if (s.Markets.Count > 6)
+        {
+            <button class="btn btn-secondary btn-full" style="margin-top:10px;" @onclick="() => _showAllMarkets = !_showAllMarkets">
+                @(_showAllMarkets ? State.L["MarketsShowLess"] : string.Format(State.L["MarketsShowAll"], s.Markets.Count))
+            </button>
+        }
     }
 </div>
 
 @code {
     [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+    private bool _showAllMarkets;
 }

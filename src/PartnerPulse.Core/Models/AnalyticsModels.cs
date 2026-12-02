@@ -239,4 +239,7 @@ public sealed class DashboardSnapshot
     public string StatusNotice { get; set; } = string.Empty;
 
     public AudienceSummary Audience { get; set; } = new();
+
+    /// <summary>Compact list for overview panels; <see cref="Markets"/> holds every country.</summary>
+    public IEnumerable<BreakdownItem> TopMarkets => Markets.Take(10);
 }
