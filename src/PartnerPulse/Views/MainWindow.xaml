@@ -239,78 +239,74 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Top Header Bar -->
-                <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
-                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ComboBox Width="190"
-                                  Style="{DynamicResource ModernComboBox}"
-                                  ItemsSource="{Binding Products}"
-                                  SelectedItem="{Binding SelectedProduct, Mode=TwoWay}">
-                            <ComboBox.ItemContainerStyle>
-                                <Style TargetType="ComboBoxItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="8,6" />
-                                </Style>
-                            </ComboBox.ItemContainerStyle>
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel LastChildFill="True">
-                                        <Button DockPanel.Dock="Right"
-                                                Command="{Binding DataContext.ToggleFavoriteProductCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}"
-                                                ToolTip="{Binding DataContext.L[FavoriteTooltip], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Padding="4,1"
-                                                Margin="6,0,0,0"
-                                                Cursor="Hand">
-                                            <TextBlock Text="{Binding FavoriteGlyph}" FontSize="12">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Button>
-                                        <TextBlock Text="{Binding DisplayLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <Button Command="{Binding ToggleFavoriteProductCommand}"
-                                CommandParameter="{Binding SelectedProduct}"
-                                ToolTip="{Binding L[FavoriteTooltip]}"
-                                Style="{DynamicResource SecondaryButton}"
-                                Padding="8,7"
-                                Margin="4,0,6,0">
-                            <TextBlock Text="{Binding SelectedProductFavoriteGlyph}" FontSize="13">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSelectedProductFavorite}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
+                <!-- Top Header Bar (Clean 2-Row Layout) -->
+                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                    <!-- Row 1: App Selector + Primary Actions -->
+                    <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ComboBox MinWidth="210"
+                                      MaxWidth="280"
+                                      Style="{DynamicResource ModernComboBox}"
+                                      ItemsSource="{Binding Products}"
+                                      SelectedItem="{Binding SelectedProduct, Mode=TwoWay}">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style TargetType="ComboBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="8,6" />
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Button>
-                    </StackPanel>
+                                </ComboBox.ItemContainerStyle>
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True">
+                                            <Button DockPanel.Dock="Right"
+                                                    Command="{Binding DataContext.ToggleFavoriteProductCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{Binding DataContext.L[FavoriteTooltip], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Padding="4,1"
+                                                    Margin="6,0,0,0"
+                                                    Cursor="Hand">
+                                                <TextBlock Text="{Binding FavoriteGlyph}" FontSize="12">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyph}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Button>
+                                            <TextBlock Text="{Binding DisplayLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
 
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,6,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding RefreshCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,0" Padding="12,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72C;" Style="{DynamicResource IconGlyph}" Foreground="White" FontSize="12" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding L[Refresh]}" Foreground="White" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <Button Content="{Binding L.LanguageButtonLabel}" Command="{Binding ToggleLanguageCommand}" Style="{DynamicResource SecondaryButton}" Width="42" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Row 2: Timeframe Filter + Live/Notifications/CSV Tools -->
+                    <DockPanel LastChildFill="False">
+                        <Border DockPanel.Dock="Left" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="{Binding L[Range1]}" Command="{Binding SetRangeCommand}" CommandParameter="1" Padding="8,5" Margin="0,0,2,0">
+                                <Button Content="{Binding L[Range1]}" Command="{Binding SetRangeCommand}" CommandParameter="1" Padding="10,5" Margin="0,0,2,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostNavButton}">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="FontSize" Value="12" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRange1}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
@@ -321,11 +317,11 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Content="{Binding L[Range7]}" Command="{Binding SetRangeCommand}" CommandParameter="7" Padding="8,5" Margin="0,0,2,0">
+                                <Button Content="{Binding L[Range7]}" Command="{Binding SetRangeCommand}" CommandParameter="7" Padding="10,5" Margin="0,0,2,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostNavButton}">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="FontSize" Value="12" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRange7}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
@@ -336,11 +332,11 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Content="{Binding L[Range30]}" Command="{Binding SetRangeCommand}" CommandParameter="30" Padding="8,5" Margin="0,0,2,0">
+                                <Button Content="{Binding L[Range30]}" Command="{Binding SetRangeCommand}" CommandParameter="30" Padding="10,5" Margin="0,0,2,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostNavButton}">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="FontSize" Value="12" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRange30}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
@@ -351,11 +347,11 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Content="{Binding L[Range90]}" Command="{Binding SetRangeCommand}" CommandParameter="90" Padding="8,5" Margin="0,0,2,0">
+                                <Button Content="{Binding L[Range90]}" Command="{Binding SetRangeCommand}" CommandParameter="90" Padding="10,5" Margin="0,0,2,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostNavButton}">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="FontSize" Value="12" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRange90}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
@@ -366,11 +362,11 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button Content="{Binding L[RangeCustom]}" Command="{Binding SetRangeCommand}" CommandParameter="custom" Padding="8,5">
+                                <Button Content="{Binding L[RangeCustom]}" Command="{Binding SetRangeCommand}" CommandParameter="custom" Padding="10,5">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostNavButton}">
                                             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="FontSize" Value="12" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRangeCustom}" Value="True">
                                                     <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
@@ -384,64 +380,71 @@
                             </StackPanel>
                         </Border>
 
-                        <Button Command="{Binding ToggleAutoRefreshCommand}" ToolTip="{Binding L[AutoRefreshTooltip]}" Margin="0,0,6,0" Padding="9,6">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsAutoRefreshEnabled}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource PositiveBg}" />
-                                            <Setter Property="BorderBrush" Value="{DynamicResource PositiveBorder}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsAutoRefreshEnabled}" Value="True">
-                                                    <Setter Property="Fill" Value="{DynamicResource PositiveBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
-                                <TextBlock Text="{Binding L[AutoRefreshLabel]}" FontSize="11.5" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding ToggleAutoRefreshCommand}" ToolTip="{Binding L[AutoRefreshTooltip]}" Margin="0,0,6,0" Padding="10,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAutoRefreshEnabled}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource PositiveBg}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource PositiveBorder}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAutoRefreshEnabled}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource PositiveBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding L[AutoRefreshLabel]}" FontSize="12" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
 
-                        <Button Command="{Binding ToggleNotificationsCommand}" ToolTip="{Binding L[NotificationsTooltip]}" Margin="0,0,6,0" Padding="8,6">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsNotificationsEnabled}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource AccentSubtleBg}" />
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentPrimary}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xEA8F;" Style="{DynamicResource IconGlyph}" FontSize="12" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding L[NotificationsLabel]}" FontSize="11.5" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
+                            <Button Command="{Binding ToggleNotificationsCommand}" ToolTip="{Binding L[NotificationsTooltip]}" Margin="0,0,6,0" Padding="10,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNotificationsEnabled}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource PositiveBg}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource PositiveBorder}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsNotificationsEnabled}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource PositiveBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                    <TextBlock Text="&#xEA8F;" Style="{DynamicResource IconGlyph}" FontSize="12" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding L[NotificationsLabel]}" FontSize="12" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
 
-                        <Button Content="{Binding L[ImportCsv]}" Command="{Binding ImportCsvCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="9,6" />
-                        <Button Content="{Binding L[ExportCsv]}" Command="{Binding ExportCsvCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="9,6" />
-                        <Button Command="{Binding RefreshCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" Style="{DynamicResource IconGlyph}" Foreground="White" FontSize="12" Margin="0,0,6,0" />
-                                <TextBlock Text="{Binding L[Refresh]}" Foreground="White" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
-                        <Button Content="{Binding L.LanguageButtonLabel}" Command="{Binding ToggleLanguageCommand}" Style="{DynamicResource SecondaryButton}" Width="42" />
-                    </StackPanel>
-                </DockPanel>
+                            <Button Content="{Binding L[ImportCsv]}" Command="{Binding ImportCsvCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6" />
+                            <Button Content="{Binding L[ExportCsv]}" Command="{Binding ExportCsvCommand}" Style="{DynamicResource SecondaryButton}" Padding="10,6" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
 
                 <!-- Feedback Banners & Custom Date Range Bar -->
                 <StackPanel Grid.Row="1" Margin="0,0,0,10">

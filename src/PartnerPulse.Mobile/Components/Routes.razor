@@ -1,0 +1,15 @@
+<ErrorBoundary @ref="_boundary">
+    <ChildContent>
+        <MainShell />
+    </ChildContent>
+    <ErrorContent Context="ex">
+        <div class="page-body" style="padding-top:48px;">
+            <div class="banner error">@ex.Message</div>
+            <button class="btn btn-primary btn-full" @onclick="() => _boundary?.Recover()">↻</button>
+        </div>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    private ErrorBoundary? _boundary;
+}

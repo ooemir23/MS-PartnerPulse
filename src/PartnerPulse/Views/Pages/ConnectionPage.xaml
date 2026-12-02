@@ -60,6 +60,61 @@
                             <Button Content="{Binding L[BtnDisconnect]}" Command="{Binding DisconnectCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,8" />
                             <Button Content="{Binding L[BtnDemo]}" Command="{Binding SwitchToDemoCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,8" />
                         </WrapPanel>
+
+                        <!-- Mobile APK Transfer Code -->
+                        <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,12,0,0">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <TextBlock Text="&#xE8EA;" Style="{DynamicResource IconGlyph}" Foreground="{DynamicResource AccentPrimary}" FontSize="14" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding L[MobileSyncTitle]}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding L[MobileSyncDesc]}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="17" Margin="0,0,0,10" />
+                                <TextBox Text="{Binding MobileTransferCode, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="11.5" Padding="8,6" Margin="0,0,0,10" />
+                                <WrapPanel>
+                                    <Button Command="{Binding CopyTransferCodeCommand}" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE8C8;" Style="{DynamicResource IconGlyph}" Foreground="White" FontSize="12" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding L[BtnCopyTransferCode]}" Foreground="White" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding ToggleShowTransferCodeCommand}" Style="{DynamicResource SecondaryButton}" Margin="0,0,0,4">
+                                        <Button.Content>
+                                            <TextBlock>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding L[BtnShowTransferCode]}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ShowTransferCode}" Value="True">
+                                                                <Setter Property="Text" Value="{Binding L[BtnHideTransferCode]}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button.Content>
+                                    </Button>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Android app: QR + link only (Store-safe: no in-app download/install) -->
+                        <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,12,0,0">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Background="White" CornerRadius="6" Padding="6" Margin="0,0,14,0" VerticalAlignment="Top">
+                                    <Image Source="{Binding AndroidAppQrImage}" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                           AutomationProperties.Name="{Binding L[AndroidAppTitle]}" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <TextBlock Text="&#xE8EA;" Style="{DynamicResource IconGlyph}" Foreground="{DynamicResource AccentPrimary}" FontSize="14" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding L[AndroidAppTitle]}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding L[AndroidAppDesc]}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" LineHeight="17" Margin="0,0,0,10" />
+                                    <Button Content="{Binding L[BtnOpenReleasePage]}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding AndroidReleasePageUrl}"
+                                            Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- Credential Form (shown when disconnected OR when Edit is clicked) -->

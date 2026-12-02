@@ -1,0 +1,126 @@
+@inject MobileAppState State
+
+@{
+    var s = Snapshot ?? State.Snapshot;
+}
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["ReviewsSummaryTitle"]</span>
+        <span class="list-row-val">@(s.AverageRating > 0 ? $"{s.AverageRating:0.0} ★" : "—") (@s.TotalReviews)</span>
+    </div>
+    <div class="list-stack">
+        @foreach (var star in s.StarDistribution)
+        {
+            <div class="list-row" style="padding:6px 10px;">
+                <span class="list-row-val" style="width:32px; text-align:left;">@star.Label</span>
+                <div class="progress-track" style="flex:1; margin-top:0;">
+                    <div class="progress-fill warning" style="width:@(Math.Clamp(star.SharePercent, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                </div>
+                <span class="list-row-val" style="width:36px;">@star.Count</span>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="field-group" style="margin-bottom:0;">
+        <label class="field-label">@State.L["SupportEmailLabel"]</label>
+        <input class="input" type="email" inputmode="email" autocomplete="email" @bind="_supportEmail" placeholder="@State.L["SupportEmailHint"]" />
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_replyStatus))
+{
+    <div class="banner @(_replyOk ? "success" : "error")">@_replyStatus</div>
+}
+
+<div class="list-stack">
+    @if (s.Reviews.Count == 0)
+    {
+        <div class="card"><div class="list-row-sub">@State.L["NoData"]</div></div>
+    }
+    else
+    {
+        @foreach (var rev in s.Reviews)
+        {
+            <div class="review-card">
+                <div class="header-row">
+                    <span class="stars">@rev.StarsDisplay</span>
+                    <span class="list-row-sub">@rev.Date</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(rev.Title))
+                {
+                    <div style="font-weight:700;">@rev.Title</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(rev.Text))
+                {
+                    <div>@rev.Text</div>
+                }
+                <div class="list-row-sub">@rev.MetaSummary</div>
+
+                @if (rev.HasReplyText)
+                {
+                    <div class="dev-reply-box">
+                        <div style="font-weight:700; margin-bottom:2px;">@State.L["DeveloperReplyBadge"] · @rev.ResponseDate</div>
+                        <div>@rev.DeveloperResponseText</div>
+                    </div>
+                }
+
+                @if (rev.CanReply)
+                {
+                    @if (!rev.IsReplyBoxOpen)
+                    {
+                        <div>
+                            <button class="btn btn-secondary" style="height:34px; font-size:12px;" @onclick="() => rev.IsReplyBoxOpen = true">
+                                @State.L["BtnReply"]
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="field-group" style="margin-top:4px;">
+                            <textarea class="textarea" @bind="rev.DraftReply" placeholder="..."></textarea>
+                            <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin-top:4px;">
+                                <input type="checkbox" @bind="rev.IsPublicReply" />
+                                <span>@State.L["ChkPublicReply"]</span>
+                            </label>
+                            <div class="btn-row" style="margin-top:6px;">
+                                <button class="btn btn-primary" style="height:36px; font-size:12.5px;" @onclick="() => SendReplyAsync(rev)">
+                                    @State.L["BtnSendReply"]
+                                </button>
+                                <button class="btn btn-secondary" style="height:36px; font-size:12.5px;" @onclick="() => rev.IsReplyBoxOpen = false">
+                                    @State.L["BtnCancel"]
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+    private string _supportEmail = string.Empty;
+    private string _replyStatus = string.Empty;
+    private bool _replyOk;
+
+    protected override void OnInitialized()
+    {
+        _supportEmail = State.SupportEmail;
+    }
+
+    private async Task SendReplyAsync(ReviewItem rev)
+    {
+        var (ok, msg) = await State.SubmitReviewReplyAsync(rev, rev.DraftReply, _supportEmail, rev.IsPublicReply);
+        _replyOk = ok;
+        _replyStatus = msg;
+        if (ok)
+        {
+            rev.IsReplyBoxOpen = false;
+            rev.DraftReply = string.Empty;
+        }
+    }
+}

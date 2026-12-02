@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PartnerPulse.Mobile</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <Nullable>enable</Nullable>
+
+    <ApplicationTitle>MS PartnerPulse</ApplicationTitle>
+    <ApplicationId>com.ooeco.partnerpulse</ApplicationId>
+    <ApplicationDisplayVersion>1.0.2</ApplicationDisplayVersion>
+    <!-- Bump both on every release: the updater compares DisplayVersion with the GitHub tag, Android requires a higher ApplicationVersion. -->
+    <ApplicationVersion>3</ApplicationVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RunAOTCompilation>false</RunAOTCompilation>
+  </PropertyGroup>
+
+  <!-- Release signing with a stable key (needed for in-app updates). Keystore lives outside the repo; password is read from keystore-password.txt next to it.
+       Without the keystore, Release falls back to the debug key. -->
+  <PropertyGroup>
+    <PartnerPulseKeystore>$(USERPROFILE)\.partnerpulse\partnerpulse-release.keystore</PartnerPulseKeystore>
+    <PartnerPulseKeystorePassFile>$(USERPROFILE)\.partnerpulse\keystore-password.txt</PartnerPulseKeystorePassFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release' And Exists('$(PartnerPulseKeystore)')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(PartnerPulseKeystore)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>partnerpulse</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(PartnerPulseKeystorePassFile)</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(PartnerPulseKeystorePassFile)</AndroidSigningKeyPass>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.png" Color="#0F172A" />
+    <MauiSplashScreen Include="Resources\AppIcon\appicon.png" Color="#0B111E" BaseSize="128,128" />
+    <MauiImage Include="Resources\Images\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+    <!-- Pinned to match androidx.core pulled in by Work.Runtime; otherwise D8 fails with duplicate classes. -->
+    <PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.1" />
+    <PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.12.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PartnerPulse.Core\PartnerPulse.Core.csproj" />
+  </ItemGroup>
+
+</Project>

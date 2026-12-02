@@ -194,6 +194,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ToggleFavoriteProductCommand = new RelayCommand(p => ToggleFavoriteProduct(p as AppPortfolioItem ?? SelectedProduct));
         GoToStepCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var s)) OnboardingStep = Math.Clamp(s, 1, 3); });
         FinishOnboardingCommand = new RelayCommand(_ => { ShowOnboarding = false; ActiveTab = "Overview"; });
+        CopyTransferCodeCommand = new RelayCommand(_ => CopyTransferCode());
+        ToggleShowTransferCodeCommand = new RelayCommand(_ => ShowTransferCode = !ShowTransferCode);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -227,6 +229,66 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ToggleFavoriteProductCommand { get; }
     public ICommand GoToStepCommand { get; }
     public ICommand FinishOnboardingCommand { get; }
+    public ICommand CopyTransferCodeCommand { get; }
+    public ICommand ToggleShowTransferCodeCommand { get; }
+
+    private ImageSource? _androidAppQrImage;
+
+    /// <summary>QR to the Android APK on GitHub Releases. Only a link: the Store app never downloads or installs anything itself.</summary>
+    public ImageSource AndroidAppQrImage => _androidAppQrImage ??= CreateQrImage(AppLinks.ApkDownloadUrl);
+    public string AndroidReleasePageUrl => AppLinks.ReleasesPageUrl;
+
+    private static ImageSource CreateQrImage(string text)
+    {
+        var png = QRCoder.PngByteQRCodeHelper.GetQRCode(text, QRCoder.QRCodeGenerator.ECCLevel.M, 8);
+        var image = new System.Windows.Media.Imaging.BitmapImage();
+        using var ms = new MemoryStream(png);
+        image.BeginInit();
+        image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        image.StreamSource = ms;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    private bool _showTransferCode;
+    public bool ShowTransferCode
+    {
+        get => _showTransferCode;
+        set
+        {
+            if (_showTransferCode == value) return;
+            _showTransferCode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MobileTransferCode));
+        }
+    }
+
+    public string MobileTransferCode
+    {
+        get
+        {
+            var creds = _credentialStore.Load();
+            if (creds == null || !creds.IsValid()) return string.Empty;
+            var code = CredentialTransferCodec.Encode(creds);
+            return _showTransferCode ? code : (code.Length > 18 ? $"{code[..12]}••••••••••••{code[^6..]}" : "••••••••••••");
+        }
+    }
+
+    private void CopyTransferCode()
+    {
+        var creds = _credentialStore.Load();
+        if (creds == null || !creds.IsValid())
+        {
+            ErrorMessage = L["TransferCodeMissingCreds"];
+            return;
+        }
+
+        var code = CredentialTransferCodec.Encode(creds);
+        Clipboard.SetText(code);
+        ErrorMessage = string.Empty;
+        StatusMessage = L["TransferCodeCopied"];
+    }
 
     public bool ShowOnboarding
     {
@@ -352,8 +414,25 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (_isNotificationsEnabled == value) return;
             _isNotificationsEnabled = value;
-            if (value && Application.Current != null) _backgroundAlertTimer.Start();
-            else _backgroundAlertTimer.Stop();
+            if (value && Application.Current != null)
+            {
+                _backgroundAlertTimer.Start();
+                StatusMessage = L.Language == AppLanguage.Tr
+                    ? "Masaüstü bildirimleri açıldı (5 dakikada bir kontrol edilir)."
+                    : "Desktop notifications enabled (checks every 5 minutes).";
+                _notifications.ShowNotification(
+                    "MS PartnerPulse",
+                    L.Language == AppLanguage.Tr
+                        ? "Bildirimler aktif. Yeni indirme, satış veya yorum geldiğinde burada bilgilendirileceksiniz."
+                        : "Notifications active. You will be alerted here when new installs, sales, or reviews arrive.");
+            }
+            else
+            {
+                _backgroundAlertTimer.Stop();
+                StatusMessage = L.Language == AppLanguage.Tr
+                    ? "Masaüstü bildirimleri kapatıldı."
+                    : "Desktop notifications disabled.";
+            }
             OnPropertyChanged();
         }
     }
@@ -476,6 +555,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ShowConnectedSummary));
             OnPropertyChanged(nameof(ShowConnectionForm));
             OnPropertyChanged(nameof(ShowCloseEditButton));
+            OnPropertyChanged(nameof(MobileTransferCode));
         }
     }
 
@@ -490,6 +570,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(ShowConnectedSummary));
             OnPropertyChanged(nameof(ShowConnectionForm));
             OnPropertyChanged(nameof(ShowCloseEditButton));
+            OnPropertyChanged(nameof(MobileTransferCode));
         }
     }
 

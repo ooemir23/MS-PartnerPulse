@@ -1,0 +1,200 @@
+@inject MobileAppState State
+@implements IDisposable
+
+<div class="app-shell @(State.IsDarkTheme ? "theme-dark" : "theme-light")">
+    <header class="top-header">
+        <div class="header-row">
+            <div class="brand-group">
+                <span class="brand-dot"></span>
+                <span class="brand-title">MS PartnerPulse</span>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" @onclick="State.ToggleNotificationsAsync" title="@State.L["NotificationsLabel"]"
+                        style="@(State.IsNotificationsEnabled ? "border-color:var(--positive); color:var(--positive);" : "opacity:0.65;")">
+                    @(State.IsNotificationsEnabled ? "🔔" : "🔕")
+                </button>
+                <button class="icon-btn" @onclick="State.ToggleTheme" title="Theme" aria-label="Theme">@(State.IsDarkTheme ? "☀️" : "🌙")</button>
+                <button class="icon-btn" @onclick="State.ToggleLanguage">@State.L.LanguageButtonLabel</button>
+                <button class="icon-btn" @onclick="OnRefreshAsync" disabled="@State.IsLoading">@(State.IsLoading ? "…" : "↻")</button>
+            </div>
+        </div>
+
+        <div class="app-picker-row">
+            <select class="app-select" value="@(State.SelectedProduct?.ProductId ?? "")" @onchange="OnProductChanged">
+                @foreach (var app in State.Products)
+                {
+                    <option value="@app.ProductId">@(app.ProductId == State.FavoriteProductId ? "★ " : "")@app.DisplayLabel</option>
+                }
+            </select>
+            @if (State.SelectedProduct != null)
+            {
+                var isFav = State.SelectedProduct.ProductId == State.FavoriteProductId;
+                <button class="icon-btn" aria-label="Favorite" @onclick="() => State.ToggleFavorite(State.SelectedProduct.ProductId)"
+                        style="@(isFav ? "color:var(--warning);" : "")">@(isFav ? "★" : "☆")</button>
+            }
+            <span class="mode-pill @(State.IsConnected && !State.IsDemoMode && !State.IsCsvMode ? "live" : "")">@State.ModePillText</span>
+        </div>
+    </header>
+
+    @if (State.ActiveTab != "Connection" && !State.IsCsvMode)
+    {
+        <div class="chips-bar">
+            <button type="button" class="chip @(!State.IsCustomRange && State.SelectedRangeDays == 1 ? "active" : "")"
+                    @onclick="() => SelectRangeAsync(1)">@State.L["Range1"]</button>
+            <button type="button" class="chip @(!State.IsCustomRange && State.SelectedRangeDays == 7 ? "active" : "")"
+                    @onclick="() => SelectRangeAsync(7)">@State.L["Range7"]</button>
+            <button type="button" class="chip @(!State.IsCustomRange && State.SelectedRangeDays == 30 ? "active" : "")"
+                    @onclick="() => SelectRangeAsync(30)">@State.L["Range30"]</button>
+            <button type="button" class="chip @(!State.IsCustomRange && State.SelectedRangeDays == 90 ? "active" : "")"
+                    @onclick="() => SelectRangeAsync(90)">@State.L["Range90"]</button>
+            <button type="button" class="chip @(State.IsCustomRange ? "active" : "")" @onclick="() => _showCustomRange = !_showCustomRange">
+                @State.L["RangeCustom"]
+            </button>
+        </div>
+
+        @if (!State.IsCustomRange && State.SelectedRangeDays == 1)
+        {
+            <div class="page-body" style="padding-bottom:0;">
+                <div class="banner info">@State.L["Range1DelayNote"]</div>
+            </div>
+        }
+
+        @if (_showCustomRange)
+        {
+            <div class="page-body" style="padding-bottom:0;">
+                <div class="card">
+                    <div class="custom-range">
+                        <input type="date" class="input" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@State.CustomStartDate.ToString("yyyy-MM-dd")"
+                               @onchange="e => { if (DateTime.TryParse(e.Value?.ToString(), out var d)) State.CustomStartDate = d; }" />
+                        <input type="date" class="input" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@State.CustomEndDate.ToString("yyyy-MM-dd")"
+                               @onchange="e => { if (DateTime.TryParse(e.Value?.ToString(), out var d)) State.CustomEndDate = d; }" />
+                        <button class="btn btn-primary" @onclick="ApplyCustomAsync">@State.L["ApplyRange"]</button>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+
+    @{
+        var isConnectingOverlay = State.IsInitializing || (State.IsLoading && !State.IsConnected && !State.IsDemoMode && State.ActiveTab != "Connection");
+    }
+
+    <main class="page-body content-blur-wrap">
+        @if (State.AvailableUpdate != null)
+        {
+            <div class="banner info" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span>@string.Format(State.L["UpdateAvailable"], State.AvailableUpdate.Version.ToString(3))</span>
+                <button class="btn btn-primary" style="height:36px; padding:0 12px; font-size:12.5px; flex-shrink:0;"
+                        disabled="@State.IsUpdating" @onclick="State.InstallUpdateAsync">
+                    @if (State.IsUpdating)
+                    {
+                        <span class="btn-spinner"></span>
+                    }
+                    else
+                    {
+                        <span>@State.L["BtnUpdate"]</span>
+                    }
+                </button>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(State.ErrorMessage))
+        {
+            <div class="banner error">@State.ErrorMessage</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(State.StatusMessage))
+        {
+            <div class="banner success">@State.StatusMessage</div>
+        }
+
+        <div class="@(isConnectingOverlay ? "content-blurred" : "")" style="display:flex; flex-direction:column; gap:12px;">
+            @switch (State.ActiveTab)
+            {
+                case "Overview":
+                    <OverviewPage Snapshot="State.Snapshot" />
+                    break;
+                case "Acquisitions":
+                    <AcquisitionsPage Snapshot="State.Snapshot" />
+                    break;
+                case "AddOns":
+                    <AddOnsPage Snapshot="State.Snapshot" />
+                    break;
+                case "Reviews":
+                    <ReviewsPage Snapshot="State.Snapshot" />
+                    break;
+                case "Connection":
+                    <ConnectionPage Snapshot="State.Snapshot" />
+                    break;
+            }
+        </div>
+    </main>
+
+    @if (isConnectingOverlay)
+    {
+        <div class="connecting-overlay">
+            <div class="boot-spinner" style="width:32px; height:32px;"></div>
+            <div style="font-size:15px; font-weight:700;">
+                @(State.L.Language == AppLanguage.Tr ? "Hesabınıza bağlanılıyor..." : "Connecting to your account...")
+            </div>
+            <div class="list-row-sub">
+                @(State.L.Language == AppLanguage.Tr ? "Güncel Microsoft Partner Center verileri çekiliyor." : "Fetching latest Microsoft Partner Center data.")
+            </div>
+        </div>
+    }
+
+    <nav class="bottom-nav">
+        <button class="nav-item @(State.ActiveTab == "Overview" ? "active" : "")" @onclick='() => State.SetTab("Overview")'>
+            <span class="nav-icon">📊</span>
+            <span>@State.L["NavOverview"]</span>
+        </button>
+        <button class="nav-item @(State.ActiveTab == "Acquisitions" ? "active" : "")" @onclick='() => State.SetTab("Acquisitions")'>
+            <span class="nav-icon">⬇️</span>
+            <span>@State.L["NavAcquisitions"]</span>
+        </button>
+        <button class="nav-item @(State.ActiveTab == "AddOns" ? "active" : "")" @onclick='() => State.SetTab("AddOns")'>
+            <span class="nav-icon">💎</span>
+            <span>@State.L["NavAddOns"]</span>
+        </button>
+        <button class="nav-item @(State.ActiveTab == "Reviews" ? "active" : "")" @onclick='() => State.SetTab("Reviews")'>
+            <span class="nav-icon">⭐</span>
+            <span>@State.L["NavReviews"]</span>
+        </button>
+        <button class="nav-item @(State.ActiveTab == "Connection" ? "active" : "")" @onclick='() => State.SetTab("Connection")'>
+            <span class="nav-icon">🔗</span>
+            <span>@State.L["NavConnect"]</span>
+        </button>
+    </nav>
+</div>
+
+@code {
+    private bool _showCustomRange;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.StateChanged += OnStateChanged;
+        await State.InitializeAsync();
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private Task OnRefreshAsync() => State.RefreshAsync(forceRefresh: true);
+
+    private async Task SelectRangeAsync(int days)
+    {
+        _showCustomRange = false;
+        await State.SetRangeDaysAsync(days);
+    }
+
+    private Task OnProductChanged(ChangeEventArgs e)
+        => State.SelectProductAsync(e.Value?.ToString() ?? string.Empty);
+
+    private async Task ApplyCustomAsync()
+    {
+        _showCustomRange = false;
+        await State.ApplyCustomRangeAsync(State.CustomStartDate, State.CustomEndDate);
+    }
+
+    public void Dispose()
+    {
+        State.StateChanged -= OnStateChanged;
+    }
+}

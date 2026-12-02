@@ -1,0 +1,63 @@
+@using System.Globalization
+
+@if (Points == null || Points.Count == 0)
+{
+    <div class="list-row-sub">@EmptyText</div>
+}
+else
+{
+    var maxVal = Math.Max(1.0, Points.Max(p => UseRevenue ? (double)p.RevenueUsd : p.Count));
+    var w = 320.0;
+    var h = 130.0;
+    var padX = 8.0;
+    var padTop = 10.0;
+    var padBottom = 18.0;
+    var plotW = w - padX * 2;
+    var plotH = h - padTop - padBottom;
+
+    var coords = new List<(double X, double Y, DailyMetricPoint Pt)>();
+    for (int i = 0; i < Points.Count; i++)
+    {
+        var x = Points.Count == 1 ? w / 2 : padX + (i * plotW / (Points.Count - 1));
+        var val = UseRevenue ? (double)Points[i].RevenueUsd : Points[i].Count;
+        var y = padTop + plotH - (val / maxVal * plotH);
+        coords.Add((x, y, Points[i]));
+    }
+
+    var linePoints = string.Join(" ", coords.Select(c => $"{c.X.ToString("0.0", CultureInfo.InvariantCulture)},{c.Y.ToString("0.0", CultureInfo.InvariantCulture)}"));
+    var areaPoints = $"{padX.ToString("0.0", CultureInfo.InvariantCulture)},{(padTop + plotH).ToString("0.0", CultureInfo.InvariantCulture)} {linePoints} {(padX + plotW).ToString("0.0", CultureInfo.InvariantCulture)},{(padTop + plotH).ToString("0.0", CultureInfo.InvariantCulture)}";
+
+    <div class="chart-wrap">
+        <svg class="chart-svg" viewBox="0 0 320 130">
+            <defs>
+                <linearGradient id="@_gradId" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="@ColorHex" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="@ColorHex" stop-opacity="0.02" />
+                </linearGradient>
+            </defs>
+            <polygon points="@areaPoints" fill="url(#@_gradId)" />
+            <polyline points="@linePoints" fill="none" stroke="@ColorHex" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            @if (coords.Count <= 14)
+            {
+                @foreach (var c in coords)
+                {
+                    <circle cx="@c.X.ToString("0.0", CultureInfo.InvariantCulture)" cy="@c.Y.ToString("0.0", CultureInfo.InvariantCulture)" r="3" fill="@ColorHex" />
+                }
+            }
+        </svg>
+        <div class="header-row" style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+            <span>@Points.First().Label</span>
+            <span>@(UseRevenue ? $"Max: ${maxVal:0.##}" : $"Max: {maxVal:0}")</span>
+            <span>@Points.Last().Label</span>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly string _gradId = $"g{Guid.NewGuid():N}";
+
+    [Parameter] public IReadOnlyList<DailyMetricPoint>? Points { get; set; }
+    [Parameter] public bool UseRevenue { get; set; }
+    [Parameter] public string ColorHex { get; set; } = "#3b82f6";
+    [Parameter] public string EmptyText { get; set; } = "—";
+}

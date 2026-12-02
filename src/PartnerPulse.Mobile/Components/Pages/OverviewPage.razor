@@ -1,0 +1,116 @@
+@inject MobileAppState State
+
+@{
+    var s = Snapshot ?? State.Snapshot;
+}
+
+@if (!State.IsInitializing && !State.IsLoading && !State.IsConnected && State.IsDemoMode)
+{
+    <div class="banner info" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span>@(State.L.Language == AppLanguage.Tr ? "Demo verisi gösteriliyor. Masaüstü kodunuzla bağlanın." : "Showing demo data. Connect with your desktop code.")</span>
+        <button class="btn btn-primary" style="height:32px; padding:0 10px; font-size:12px;" @onclick='() => State.SetTab("Connection")'>
+            @(State.L.Language == AppLanguage.Tr ? "Bağlan" : "Connect")
+        </button>
+    </div>
+}
+
+<div class="kpi-grid">
+    <button class="kpi-card clickable" @onclick='() => State.SetTab("Acquisitions")'>
+        <span class="kpi-label">@State.L["KpiAcquisitions"]</span>
+        <span class="kpi-value">@s.TotalAcquisitions.ToString("N0")</span>
+        <span class="kpi-sub">@State.L["FreeLabel"]: @s.FreeAcquisitions · @State.L["PaidLabel"]: @s.PaidAcquisitions</span>
+    </button>
+
+    <button class="kpi-card clickable" @onclick='() => State.SetTab("AddOns")'>
+        <span class="kpi-label">@State.L["KpiRevenue"]</span>
+        <span class="kpi-value">$@s.TotalAddOnRevenueUsd.ToString("0.00")</span>
+        <span class="kpi-delta">@State.L["NetRevenuePrefix"] $@s.EstimatedNetRevenueUsd.ToString("0.00")</span>
+    </button>
+
+    <button class="kpi-card clickable" @onclick='() => State.SetTab("Reviews")'>
+        <span class="kpi-label">@State.L["KpiRating"]</span>
+        <span class="kpi-value">@(s.AverageRating > 0 ? $"{s.AverageRating:0.0} ★" : "—")</span>
+        <span class="kpi-sub">@s.TotalReviews @State.L["ReviewsUnit"]</span>
+    </button>
+
+    <div class="kpi-card">
+        <span class="kpi-label">@State.L["KpiActive"]</span>
+        <span class="kpi-value">@s.ActiveDevicesOptIn.ToString("N0")</span>
+        <span class="kpi-sub">@s.UsageSessions.ToString("N0") @State.L["UsageSessionsLabel"]</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["DailyDownloadsTitle"]</span>
+        <span class="list-row-sub">@s.RangeDays@State.L["RangeUnitShort"]</span>
+    </div>
+    <MobileChart Points="s.DailyAcquisitions" ColorHex="#3b82f6" EmptyText="@State.L["NoData"]" />
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["DailyAddOnTitle"]</span>
+        <span class="list-row-sub">$@s.TotalAddOnRevenueUsd.ToString("0.00")</span>
+    </div>
+    <MobileChart Points="s.DailyAddOnSales" UseRevenue="true" ColorHex="#10b981" EmptyText="@State.L["NoData"]" />
+</div>
+
+@if (s.StorePageViews > 0 || s.FunnelAcquisitions > 0)
+{
+    <div class="card">
+        <div class="card-title">
+            <span>@State.L["FunnelTitle"]</span>
+            <span class="kpi-delta">@s.ConversionRatePercent.ToString("0.0")%</span>
+        </div>
+        <div class="list-stack">
+            <div class="list-row">
+                <span class="list-row-title">@State.L["FunnelPageViews"]</span>
+                <span class="list-row-val">@s.StorePageViews.ToString("N0")</span>
+            </div>
+            <div class="list-row">
+                <span class="list-row-title">@State.L["FunnelAcquisitions"]</span>
+                <span class="list-row-val">@s.FunnelAcquisitions.ToString("N0")</span>
+            </div>
+            <div class="list-row">
+                <span class="list-row-title">@State.L["FunnelInstalls"]</span>
+                <span class="list-row-val">@s.FunnelInstalls.ToString("N0")</span>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["CountriesTitle"]</span>
+        <span class="list-row-sub">@s.Markets.Count</span>
+    </div>
+    @if (s.Markets.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoData"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var m in s.Markets.Take(6))
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@m.Name</div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width:@(Math.Clamp(m.SharePercent, 2, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                    </div>
+                    <div class="list-row-val">
+                        <div>@m.Count.ToString("N0")</div>
+                        <div class="list-row-sub">@m.ShareFormatted</div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+}

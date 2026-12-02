@@ -7,3 +7,7 @@ dist/
 *.pfx
 *.dpapi
 *.user
+*.keystore
+*.jks
+*.apk
+*.aab

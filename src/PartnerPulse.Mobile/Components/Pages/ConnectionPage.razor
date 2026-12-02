@@ -1,0 +1,288 @@
+@inject MobileAppState State
+
+@{
+    var s = Snapshot ?? State.Snapshot;
+    var isTr = State.L.Language == AppLanguage.Tr;
+}
+
+<!-- 1. Quick Setup via Desktop Transfer Code -->
+<div class="card">
+    <div class="card-title">
+        <span>@(isTr ? "Masaüstü Koduyla Hızlı Kurulum" : "Quick Setup with Desktop Code")</span>
+    </div>
+    <p class="list-row-sub" style="margin:0 0 10px;">
+        @(isTr
+            ? "Windows PartnerPulse uygulamasındaki 'Hesap & Bağlantı > Mobil APK Aktarım Kodu' bölümünden aldığınız PP1... kodunu yapıştırın. Tüm ID ve Secret bilgileriniz otomatik aktarılır."
+            : "Paste the PP1... code from Windows PartnerPulse ('Account & Connect > Mobile APK Transfer Code'). All IDs and your Client Secret will be filled and saved automatically.")
+    </p>
+    <div class="field-group">
+        <textarea class="textarea" @bind="_transferCode" placeholder="PP1...." disabled="@State.IsLoading"></textarea>
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-primary btn-full" @onclick="ApplyCodeAsync" disabled="@State.IsLoading">
+            @if (State.IsLoading)
+            {
+                <span class="btn-spinner"></span>
+                <span>@(isTr ? "Bağlanılıyor... Lütfen bekleyin" : "Connecting... Please wait")</span>
+            }
+            else
+            {
+                <span>@(isTr ? "Kodu Uygula ve Bağlan" : "Apply Code & Connect")</span>
+            }
+        </button>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(_localCodeError))
+    {
+        <div class="banner error" style="margin-top:10px;">@_localCodeError</div>
+    }
+    @if (State.IsLoading)
+    {
+        <div class="banner info" style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+            <span class="btn-spinner" style="border-color: rgba(59,130,246,0.3); border-top-color: var(--accent);"></span>
+            <span>@(isTr ? "Kod doğrulanıyor ve Partner Center verileri çekiliyor..." : "Validating code and fetching Partner Center data...")</span>
+        </div>
+    }
+</div>
+
+<!-- 2. Connected Summary OR Manual Credential Form -->
+<div class="card">
+    <div class="card-title">
+        <span>@(State.IsConnected ? State.L["ConnectedAccountTitle"] : (isTr ? "Manuel API Girişi" : "Manual API Entry"))</span>
+    </div>
+
+    @if (State.IsConnected && !_showManualForm)
+    {
+        <div class="banner success" style="margin-bottom:10px;">
+            @State.L["ConnectedAccountDesc"]
+        </div>
+        <div class="list-stack" style="margin-bottom:12px;">
+            <div class="list-row">
+                <span class="list-row-sub">@State.L["LabelTenantId"]</span>
+                <span class="list-row-val">@Mask(State.ActiveCredentials?.TenantId)</span>
+            </div>
+            <div class="list-row">
+                <span class="list-row-sub">@State.L["LabelClientId"]</span>
+                <span class="list-row-val">@Mask(State.ActiveCredentials?.ClientId)</span>
+            </div>
+            <div class="list-row">
+                <span class="list-row-sub">@State.L["LabelClientSecret"]</span>
+                <span class="list-row-val" style="color:var(--positive);">••••••••••••</span>
+            </div>
+        </div>
+        <div class="btn-row">
+            <button class="btn btn-primary" @onclick="() => LoadFormForEdit()">@State.L["BtnEditConnection"]</button>
+            <button class="btn btn-secondary" @onclick="State.SignOut">@State.L["BtnSignOut"]</button>
+            <button class="btn btn-danger" @onclick="OnDeleteClick">
+                @(_confirmDelete ? (isTr ? "Emin misiniz? Tekrar dokunun" : "Sure? Tap again") : State.L["BtnDisconnect"])
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="field-group">
+            <label class="field-label">@State.L["LabelTenantId"]</label>
+            <input class="input" @bind="_tenantId" placeholder="00000000-0000-0000-0000-000000000000" />
+        </div>
+        <div class="field-group">
+            <label class="field-label">@State.L["LabelClientId"]</label>
+            <input class="input" @bind="_clientId" placeholder="00000000-0000-0000-0000-000000000000" />
+        </div>
+        <div class="field-group">
+            <label class="field-label">@State.L["LabelClientSecret"]</label>
+            <input class="input" type="@(_showSecret ? "text" : "password")" @bind="_clientSecret" placeholder="Client Secret Value" />
+        </div>
+        <div class="field-group">
+            <label class="field-label">@State.L["LabelManualIds"]</label>
+            <input class="input" @bind="_manualIds" placeholder="9MSQBZTPGWX6" />
+        </div>
+
+        <div class="btn-row">
+            <button class="btn btn-primary btn-full" @onclick="SaveManualAsync" disabled="@State.IsLoading">
+                @if (State.IsLoading)
+                {
+                    <span class="btn-spinner"></span>
+                    <span>@(isTr ? "Bağlanılıyor... Lütfen bekleyin" : "Connecting... Please wait")</span>
+                }
+                else
+                {
+                    <span>@State.L["BtnSaveConnect"]</span>
+                }
+            </button>
+            <button class="btn btn-secondary" @onclick="() => _showSecret = !_showSecret">
+                @(_showSecret ? State.L["HideSecret"] : State.L["ShowSecret"])
+            </button>
+            <button class="btn btn-secondary" @onclick="SmartPasteAsync">
+                @State.L["SmartPaste"]
+            </button>
+            @if (State.IsConnected)
+            {
+                <button class="btn btn-secondary" @onclick="() => _showManualForm = false">@State.L["BtnCloseEdit"]</button>
+            }
+        </div>
+    }
+</div>
+
+<!-- 3. CSV Import & Demo Mode -->
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["CsvDropTitle"]</span>
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-secondary" @onclick="State.ImportCsvAsync">@State.L["ImportCsv"]</button>
+        <button class="btn btn-secondary" @onclick="State.LoadDemo">@State.L["BtnDemo"]</button>
+    </div>
+</div>
+
+<!-- 4. App version & updates -->
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["AppVersionTitle"]</span>
+        <span class="list-row-sub">v@State.CurrentVersionText</span>
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-secondary" @onclick="() => State.CheckForUpdatesAsync(manual: true)" disabled="@State.IsUpdating">
+            @(State.IsUpdating ? State.L["UpdateDownloading"] : State.L["BtnCheckUpdates"])
+        </button>
+    </div>
+</div>
+
+<!-- 5. App Health & Failures -->
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["HealthTitle"]</span>
+        <span class="list-row-sub">@s.TotalFailureHits</span>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:8px;">
+        <div class="kpi-card">
+            <span class="kpi-label">@State.L["CrashHitsLabel"]</span>
+            <span class="kpi-value">@s.CrashHits</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">@State.L["HangHitsLabel"]</span>
+            <span class="kpi-value">@s.HangHits</span>
+        </div>
+    </div>
+    @if (s.Failures.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoFailuresHint"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var f in s.Failures.Take(10))
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@f.FailureName</div>
+                        <div class="list-row-sub">@f.MetaSummary</div>
+                    </div>
+                    <div class="list-row-val">@f.HitCount</div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+    private string _transferCode = string.Empty;
+    private string _localCodeError = string.Empty;
+    private string _tenantId = string.Empty;
+    private string _clientId = string.Empty;
+    private string _clientSecret = string.Empty;
+    private string _manualIds = string.Empty;
+    private bool _showSecret;
+    private bool _showManualForm;
+    private bool _confirmDelete;
+
+    // Two-tap confirm: deleting stored credentials is not undoable from the phone.
+    private void OnDeleteClick()
+    {
+        if (!_confirmDelete) { _confirmDelete = true; return; }
+        _confirmDelete = false;
+        State.DeleteSavedCredentials();
+    }
+
+    protected override void OnInitialized()
+    {
+        if (State.ActiveCredentials != null)
+        {
+            _tenantId = State.ActiveCredentials.TenantId;
+            _clientId = State.ActiveCredentials.ClientId;
+            _clientSecret = State.ActiveCredentials.ClientSecret;
+            _manualIds = State.ActiveCredentials.ManualProductIds;
+        }
+    }
+
+    private void LoadFormForEdit()
+    {
+        if (State.ActiveCredentials != null)
+        {
+            _tenantId = State.ActiveCredentials.TenantId;
+            _clientId = State.ActiveCredentials.ClientId;
+            _clientSecret = State.ActiveCredentials.ClientSecret;
+            _manualIds = State.ActiveCredentials.ManualProductIds;
+        }
+        _showManualForm = true;
+    }
+
+    private async Task ApplyCodeAsync()
+    {
+        _localCodeError = string.Empty;
+        var (ok, msg) = await State.ApplyTransferCodeAsync(_transferCode);
+        if (ok)
+        {
+            _transferCode = string.Empty;
+            _showManualForm = false;
+            State.SetTab("Overview");
+        }
+        else
+        {
+            _localCodeError = msg;
+        }
+    }
+
+    private async Task SaveManualAsync()
+    {
+        var creds = new PartnerCredentials
+        {
+            TenantId = _tenantId.Trim(),
+            ClientId = _clientId.Trim(),
+            ClientSecret = _clientSecret.Trim(),
+            ManualProductIds = _manualIds.Trim()
+        };
+        var (ok, _) = await State.ConnectWithCredentialsAsync(creds, saveToStore: true);
+        if (ok)
+        {
+            _showManualForm = false;
+            State.SetTab("Overview");
+        }
+    }
+
+    private async Task SmartPasteAsync()
+    {
+        string text;
+        try { text = await Clipboard.Default.GetTextAsync() ?? string.Empty; }
+        catch (Exception ex) { _localCodeError = ex.Message; return; }
+        if (CredentialTransferCodec.TryDecode(text, out var decoded, out _))
+        {
+            _tenantId = decoded.TenantId;
+            _clientId = decoded.ClientId;
+            _clientSecret = decoded.ClientSecret;
+            _manualIds = decoded.ManualProductIds;
+            return;
+        }
+
+        var parsed = SmartCredentialParser.TryParse(text);
+        if (!string.IsNullOrWhiteSpace(parsed.TenantId)) _tenantId = parsed.TenantId;
+        if (!string.IsNullOrWhiteSpace(parsed.ClientId)) _clientId = parsed.ClientId;
+        if (!string.IsNullOrWhiteSpace(parsed.ClientSecret)) _clientSecret = parsed.ClientSecret;
+        if (!string.IsNullOrWhiteSpace(parsed.ProductIds)) _manualIds = parsed.ProductIds;
+    }
+
+    private static string Mask(string? value)
+    {
+        var t = (value ?? string.Empty).Trim();
+        return t.Length >= 14 ? $"{t[..8]}-••••-{t[^5..]}" : t;
+    }
+}

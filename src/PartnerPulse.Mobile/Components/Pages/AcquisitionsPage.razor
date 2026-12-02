@@ -1,0 +1,92 @@
+@inject MobileAppState State
+
+@{
+    var s = Snapshot ?? State.Snapshot;
+}
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["DailyDownloadsTitle"]</span>
+        <span class="list-row-val">@s.TotalAcquisitions.ToString("N0")</span>
+    </div>
+    <MobileChart Points="s.DailyAcquisitions" ColorHex="#3b82f6" EmptyText="@State.L["NoData"]" />
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["OsVersionsTitle"]</span>
+    </div>
+    @if (s.OsVersions.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoData"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var os in s.OsVersions)
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@os.Name</div>
+                        <div class="progress-track">
+                            <div class="progress-fill positive" style="width:@(Math.Clamp(os.SharePercent, 2, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                    </div>
+                    <div class="list-row-val">@os.Count.ToString("N0") (@os.ShareFormatted)</div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["StoreClientsTitle"]</span>
+    </div>
+    @if (s.StoreClients.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoData"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var src in s.StoreClients)
+            {
+                <div class="list-row">
+                    <span class="list-row-title">@src.Name</span>
+                    <span class="list-row-val">@src.Count.ToString("N0") · @src.ShareFormatted</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["AcqDetailsTitle"]</span>
+        <span class="list-row-sub">@s.AcquisitionDetails.Count</span>
+    </div>
+    @if (s.AcquisitionDetails.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoData"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var row in s.AcquisitionDetails.Take(40))
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@row.MarketName · @row.OsVersion</div>
+                        <div class="list-row-sub">@row.DateFormatted · @row.StoreClient · @row.AcquisitionType</div>
+                    </div>
+                    <div class="list-row-val">+@row.Quantity</div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+}

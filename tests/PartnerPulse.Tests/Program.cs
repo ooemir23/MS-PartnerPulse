@@ -22,6 +22,8 @@ internal static class Program
         Run("DemoDataService multi-range snapshots", TestDemoData);
         Run("SmartCredentialParser JSON and key-value extraction", TestSmartCredentialParser);
         Run("MainViewModel first-run onboarding and transitions", TestMainViewModelOnboarding);
+        Run("CredentialTransferCodec round-trip and checksum validation", TestTransferCodec);
+        Run("AppUpdateParser newer-version and trusted-asset checks", TestAppUpdateParser);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -331,5 +333,46 @@ internal static class Program
         Assert(store.LoadFavoriteProductId() == secondApp.ProductId, "Favorite product ID must persist in store.");
 
         if (File.Exists(emptyPath)) File.Delete(emptyPath);
+    }
+
+    private static void TestTransferCodec()
+    {
+        var input = new PartnerCredentials
+        {
+            TenantId = "11111111-2222-3333-4444-555555555555",
+            ClientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            ClientSecret = "secret~Value!123",
+            ManualProductIds = "9MSQBZTPGWX6"
+        };
+
+        var code = CredentialTransferCodec.Encode(input);
+        Assert(code.StartsWith("PP1.", StringComparison.Ordinal), "Code must start with PP1.");
+
+        var ok = CredentialTransferCodec.TryDecode($"  {code[..10]}\n{code[10..]}  ", out var decoded, out var err);
+        Assert(ok, $"Expected decode to succeed, got error: {err}");
+        Assert(decoded.TenantId == input.TenantId, "TenantId mismatch.");
+        Assert(decoded.ClientId == input.ClientId, "ClientId mismatch.");
+        Assert(decoded.ClientSecret == input.ClientSecret, "ClientSecret mismatch.");
+        Assert(decoded.ManualProductIds == input.ManualProductIds, "ManualProductIds mismatch.");
+
+        var tampered = code[..^2] + (code[^2..] == "AA" ? "BB" : "AA");
+        var badOk = CredentialTransferCodec.TryDecode(tampered, out _, out _);
+        Assert(!badOk, "Tampered transfer code must fail checksum validation.");
+    }
+
+    private static void TestAppUpdateParser()
+    {
+        static string Json(string tag, string url, bool pre = false) =>
+            $$"""{"tag_name":"{{tag}}","prerelease":{{(pre ? "true" : "false")}},"assets":[{"name":"PartnerPulse-android.apk","browser_download_url":"{{url}}","digest":"sha256:ABCDEF"}]}""";
+        var good = "https://github.com/ooemir23/MS-PartnerPulse/releases/download/v1.0.3/PartnerPulse-android.apk";
+        var current = new Version(1, 0, 2);
+
+        var info = AppUpdateParser.ParseLatestRelease(Json("v1.0.3", good), current);
+        Assert(info != null && info.Version == new Version(1, 0, 3), "Newer release must be detected.");
+        Assert(info!.Sha256Hex == "abcdef", "Digest must be parsed and lower-cased.");
+        Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.2", good), new Version(1, 0, 2, 0)) == null, "Same version must not update.");
+        Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.1", good), current) == null, "Older version must not update.");
+        Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.3", good, pre: true), current) == null, "Prerelease must be ignored.");
+        Assert(AppUpdateParser.ParseLatestRelease(Json("v1.0.3", "https://evil.example/x.apk"), current) == null, "Untrusted URL must be rejected.");
     }
 }

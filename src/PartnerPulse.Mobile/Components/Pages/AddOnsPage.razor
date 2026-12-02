@@ -1,0 +1,55 @@
+@inject MobileAppState State
+
+@{
+    var s = Snapshot ?? State.Snapshot;
+}
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <span class="kpi-label">@State.L["KpiRevenue"]</span>
+        <span class="kpi-value">$@s.TotalAddOnRevenueUsd.ToString("0.00")</span>
+        <span class="kpi-sub">@s.TotalAddOnQuantity @State.L["ColQty"]</span>
+    </div>
+    <div class="kpi-card">
+        <span class="kpi-label">@State.L["NetRevenuePrefix"]</span>
+        <span class="kpi-value" style="color:var(--positive);">$@s.EstimatedNetRevenueUsd.ToString("0.00")</span>
+        <span class="kpi-sub">@State.L["StoreShareNote"]</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["DailyAddOnTitle"]</span>
+    </div>
+    <MobileChart Points="s.DailyAddOnSales" UseRevenue="true" ColorHex="#10b981" EmptyText="@State.L["NoData"]" />
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span>@State.L["AddOnsTitle"]</span>
+        <span class="list-row-sub">@s.AddOns.Count</span>
+    </div>
+    @if (s.AddOns.Count == 0)
+    {
+        <div class="list-row-sub">@State.L["NoData"]</div>
+    }
+    else
+    {
+        <div class="list-stack">
+            @foreach (var item in s.AddOns)
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@item.DisplayName</div>
+                        <div class="list-row-sub">@item.AcquisitionType · @item.Quantity @State.L["ColQty"]</div>
+                    </div>
+                    <div class="list-row-val" style="color:var(--positive);">@item.RevenueFormatted</div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DashboardSnapshot? Snapshot { get; set; }
+}
