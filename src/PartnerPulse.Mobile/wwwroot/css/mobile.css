@@ -624,3 +624,20 @@ button, input, select, textarea {
     .nav-item { font-size: 9.5px; }
     .header-actions { gap: 4px; }
 }
+
+/* Thin indeterminate bar under the header while data refreshes in the background */
+.loading-bar {
+    position: sticky;
+    top: 0;
+    z-index: 29;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: loading-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes loading-slide {
+    from { background-position: -40% 0; }
+    to { background-position: 140% 0; }
+}

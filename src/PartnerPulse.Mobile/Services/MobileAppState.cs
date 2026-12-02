@@ -49,6 +49,9 @@ public sealed class MobileAppState
     public DateTime CustomEndDate { get; set; } = DateTime.Today;
 
     public bool IsInitializing { get; private set; } = true;
+
+    /// <summary>True when the last live snapshot was loaded from disk: the UI can show it instantly while the refresh runs.</summary>
+    public bool HasCachedData { get; private set; }
     public bool IsNotificationsEnabled { get; private set; } = true;
     public bool IsLoading { get; private set; }
     public bool IsConnected { get; private set; }
@@ -169,6 +172,9 @@ public sealed class MobileAppState
                 if (cached != null)
                 {
                     Snapshot = cached;
+                    HasCachedData = true;
+                    IsInitializing = false;
+                    Notify();
                     Products = new List<AppPortfolioItem> { new() { ProductId = cached.ProductId, DisplayName = cached.ProductName } };
                     SelectedProduct = Products[0];
                 }
@@ -427,6 +433,7 @@ public sealed class MobileAppState
 
     public void LoadDemo()
     {
+        HasCachedData = false;
         IsDemoMode = true;
         IsCsvMode = false;
         IsConnected = false;

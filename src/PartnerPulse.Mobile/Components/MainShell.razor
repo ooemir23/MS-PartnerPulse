@@ -76,7 +76,14 @@
     }
 
     @{
-        var isConnectingOverlay = State.IsInitializing || (State.IsLoading && !State.IsConnected && !State.IsDemoMode && State.ActiveTab != "Connection");
+        // With cached data the page is shown immediately and only a thin bar signals the refresh.
+        var isConnectingOverlay = !State.HasCachedData
+            && (State.IsInitializing || (State.IsLoading && !State.IsConnected && !State.IsDemoMode && State.ActiveTab != "Connection"));
+    }
+
+    @if (State.IsLoading && !isConnectingOverlay)
+    {
+        <div class="loading-bar"></div>
     }
 
     <main class="page-body content-blur-wrap">

@@ -27,6 +27,7 @@ internal static class Program
         Run("ReleaseStatusParser submission ids, status and version", TestReleaseStatusParser);
         Run("MetricDeltaCalculator ignores rolling-window shrink", TestMetricDelta);
         Run("LocalizationService TR/EN keys match", TestLocalizationParity);
+        Run("AudienceBuilder source split and demographics", TestAudience);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -435,5 +436,27 @@ internal static class Program
         var missingTr = en.Except(tr).ToList();
         Assert(missingEn.Count == 0, "Missing in EN: " + string.Join(", ", missingEn));
         Assert(missingTr.Count == 0, "Missing in TR: " + string.Join(", ", missingTr));
+    }
+
+    private static void TestAudience()
+    {
+        var acq = new[]
+        {
+            new AppAcquisitionRow { StoreClient = "Microsoft Store (web)", AcquisitionType = "Free", Quantity = 3 },
+            new AppAcquisitionRow { StoreClient = "Microsoft Store (client)", AcquisitionType = "Free", Quantity = 6 },
+            new AppAcquisitionRow { StoreClient = "Volume purchase by organizations", AcquisitionType = "Paid", Quantity = 1 }
+        };
+        var rows = AudienceBuilder.ParseRows(System.Text.Json.JsonDocument.Parse(
+            """[{"date":"2026-12-01","ageGroup":"25-34","gender":"m","deviceType":"PC","acquisitionQuantity":4},{"date":"2026-12-01","ageGroup":"Unknown","gender":"Unknown","deviceType":"PC","acquisitionQuantity":6}]""")
+            .RootElement.EnumerateArray());
+        Assert(rows.Count == 2, "Audience rows must be parsed.");
+
+        var summary = AudienceBuilder.Build(acq, rows);
+        Assert(summary.Sources[0].Name == "SourceStoreApp" && summary.Sources[0].Count == 6, "Store app must lead the source split.");
+        Assert(summary.Sources.Any(s => s.Name == "SourceWeb" && s.Count == 3), "Web acquisitions must be counted.");
+        Assert(summary.Sources.Any(s => s.Name == "SourceVolume"), "Volume purchases must be separate.");
+        Assert(Math.Abs(summary.Sources.Sum(s => s.SharePercent) - 100) < 0.01, "Shares must add up to 100%.");
+        Assert(summary.Genders.Any(g => g.Name == "GenderMale" && g.Count == 4), "Gender codes must map to keys.");
+        Assert(summary.AgeGroups.Any(g => g.Name == "UnknownLabel" && g.Count == 6), "Unknown age must be grouped.");
     }
 }

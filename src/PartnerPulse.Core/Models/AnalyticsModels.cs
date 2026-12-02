@@ -237,4 +237,6 @@ public sealed class DashboardSnapshot
     public IReadOnlyList<FailureHitItem> Failures { get; set; } = Array.Empty<FailureHitItem>();
 
     public string StatusNotice { get; set; } = string.Empty;
+
+    public AudienceSummary Audience { get; set; } = new();
 }

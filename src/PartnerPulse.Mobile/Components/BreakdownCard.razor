@@ -1,0 +1,40 @@
+@using System.Globalization
+@inject MobileAppState State
+
+@if (Items != null && Items.Count > 0)
+{
+    <div class="card">
+        <div class="card-title">
+            <span>@Title</span>
+            <span class="list-row-sub">@Items.Sum(i => i.Count).ToString("N0")</span>
+        </div>
+        <div class="list-stack">
+            @foreach (var item in Items)
+            {
+                <div class="list-row">
+                    <div class="list-row-left">
+                        <div class="list-row-title">@State.L[item.Name]</div>
+                        <div class="progress-track">
+                            <div class="progress-fill @FillClass" style="width:@(Math.Clamp(item.SharePercent, 2, 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div>
+                        </div>
+                    </div>
+                    <div class="list-row-val">
+                        <div>@item.Count.ToString("N0")</div>
+                        <div class="list-row-sub">@item.ShareFormatted</div>
+                    </div>
+                </div>
+            }
+        </div>
+        @if (!string.IsNullOrEmpty(Note))
+        {
+            <p class="list-row-sub" style="margin:10px 0 0;">@Note</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<BreakdownItem>? Items { get; set; }
+    [Parameter] public string FillClass { get; set; } = string.Empty;
+    [Parameter] public string? Note { get; set; }
+}

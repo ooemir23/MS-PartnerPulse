@@ -12,6 +12,12 @@
     <MobileChart Points="s.DailyAcquisitions" ColorHex="#3b82f6" EmptyText="@State.L["NoData"]" />
 </div>
 
+<BreakdownCard Title="@State.L["SourcesTitle"]" Items="s.Audience.Sources" FillClass="positive" Note="@State.L["SourceNote"]" />
+<BreakdownCard Title="@State.L["AcqTypeTitle"]" Items="s.Audience.AcquisitionTypes" />
+<BreakdownCard Title="@State.L["DeviceTitle"]" Items="s.Audience.DeviceTypes" />
+<BreakdownCard Title="@State.L["AgeTitle"]" Items="s.Audience.AgeGroups" FillClass="warning" />
+<BreakdownCard Title="@State.L["GenderTitle"]" Items="s.Audience.Genders" FillClass="warning" Note="@State.L["DemographicsNote"]" />
+
 <div class="card">
     <div class="card-title">
         <span>@State.L["OsVersionsTitle"]</span>

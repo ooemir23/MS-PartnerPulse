@@ -305,7 +305,22 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["ReleaseStateFailed"] = "Başarısız / reddedildi",
         ["BtnRefreshRelease"] = "Durumu Yenile",
         ["ReleaseUnavailable"] = "Yayın durumu okunamadı: {0}",
-        ["ReleaseNotifChanged"] = "Mağaza sürümü {0}: {1}"
+        ["ReleaseNotifChanged"] = "Mağaza sürümü {0}: {1}",
+        ["AudienceTitle"] = "İzleyici Kitlesi",
+        ["SourcesTitle"] = "Nereden Geldiler?",
+        ["SourceWeb"] = "Store web sitesi",
+        ["SourceStoreApp"] = "Store uygulaması",
+        ["SourceVolume"] = "Kurumsal toplu alım",
+        ["SourceOther"] = "Diğer",
+        ["AcqTypeTitle"] = "Edinme Türü",
+        ["DeviceTitle"] = "Cihaz Türü",
+        ["AgeTitle"] = "Yaş Grubu",
+        ["GenderTitle"] = "Cinsiyet",
+        ["GenderMale"] = "Erkek",
+        ["GenderFemale"] = "Kadın",
+        ["UnknownLabel"] = "Bilinmiyor",
+        ["SourceNote"] = "Microsoft API'si dış sitenin adını (referrer) vermez. 'Store web sitesi' Store'un web sayfası üzerinden gelenleri, bağlantıyla gelenler dahil, gösterir.",
+        ["DemographicsNote"] = "Yaş ve cinsiyet yalnızca bu bilgiyi paylaşan kullanıcılar için gelir; çoğu 'Bilinmiyor' çıkabilir."
     };
 
     private static readonly Dictionary<string, string> EnStrings = new()
@@ -564,6 +579,21 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["ReleaseStateFailed"] = "Failed / rejected",
         ["BtnRefreshRelease"] = "Refresh Status",
         ["ReleaseUnavailable"] = "Could not read release status: {0}",
-        ["ReleaseNotifChanged"] = "Store version {0}: {1}"
+        ["ReleaseNotifChanged"] = "Store version {0}: {1}",
+        ["AudienceTitle"] = "Audience",
+        ["SourcesTitle"] = "Where They Came From",
+        ["SourceWeb"] = "Store website",
+        ["SourceStoreApp"] = "Store app",
+        ["SourceVolume"] = "Volume purchase (organizations)",
+        ["SourceOther"] = "Other",
+        ["AcqTypeTitle"] = "Acquisition Type",
+        ["DeviceTitle"] = "Device Type",
+        ["AgeTitle"] = "Age Group",
+        ["GenderTitle"] = "Gender",
+        ["GenderMale"] = "Male",
+        ["GenderFemale"] = "Female",
+        ["UnknownLabel"] = "Unknown",
+        ["SourceNote"] = "The Microsoft API does not name the external site (referrer). 'Store website' counts people who came through the Store web page, including via links.",
+        ["DemographicsNote"] = "Age and gender only exist for users who share them; many will show as 'Unknown'."
     };
 }

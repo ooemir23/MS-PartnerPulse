@@ -48,6 +48,7 @@ public sealed class PartnerCenterApiClient
         int FunnelAcquisitions,
         int FunnelInstalls,
         int FunnelUsage,
+        IReadOnlyList<AudienceRow> Audience,
         string Notice);
 
     private readonly ConcurrentDictionary<string, RawAnalyticsWindow> _rawCache = new(StringComparer.OrdinalIgnoreCase);
@@ -244,74 +245,45 @@ public sealed class PartnerCenterApiClient
         var usageUrl = $"{DevCenterBase}/v1.0/my/analytics/usagemonthly?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var failureUrl = $"{DevCenterBase}/v1.0/my/analytics/failurehits?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var funnelUrl = $"{DevCenterBase}/v1.0/my/analytics/funnel?applicationId={encodedId}&startDate={startStr}&endDate={endStr}";
+        var audienceUrl = $"{DevCenterBase}/v1.0/my/analytics/appacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&groupby=date,ageGroup,gender,deviceType&top=10000";
 
-        var acqRows = await GetPagedRowsAsync(acqUrl, token, ct);
+        // All six endpoints are independent: start them together. GetStringAsync still spaces request starts to avoid 429 bursts.
+        var acqTask = GetPagedRowsAsync(acqUrl, token, ct);
+        var inAppTask = TryAsync(() => GetPagedRowsInAppAsync(inAppUrl, token, ct));
+        var reviewsTask = TryAsync(() => GetPagedReviewsAsync(reviewsUrl, token, ct));
+        var usageTask = TryAsync(() => GetStringAsync(usageUrl, token, ct));
+        var failureTask = TryAsync(() => GetStringAsync(failureUrl, token, ct));
+        var funnelTask = TryAsync(() => GetStringAsync(funnelUrl, token, ct));
+        var audienceTask = TryAsync(() => GetPagedElementsAsync(audienceUrl, token, ct));
 
-        IReadOnlyList<InAppAcquisitionRow> inAppRows = Array.Empty<InAppAcquisitionRow>();
-        IReadOnlyList<ReviewItem> reviews = Array.Empty<ReviewItem>();
-        IReadOnlyList<FailureHitItem> failures = Array.Empty<FailureHitItem>();
+        var acqRows = await acqTask;
+        var notices = new List<string>();
+
+        var inAppRows = await inAppTask;
+        if (inAppRows == null) { inAppRows = Array.Empty<InAppAcquisitionRow>(); notices.Add("Add-on endpoint temporarily rate-limited."); }
+
+        var reviews = await reviewsTask;
+        if (reviews == null) { reviews = Array.Empty<ReviewItem>(); notices.Add("Reviews endpoint temporarily rate-limited."); }
+
         int activeDevices = 0;
         double totalUsageMinutes = 0;
         double avgUsageMinutes = 0;
         int usageSessions = 0;
-        var notices = new List<string>();
+        var usageJson = await usageTask;
+        if (usageJson == null) notices.Add("Usage API returned no opt-in data for this window.");
+        else (activeDevices, totalUsageMinutes, avgUsageMinutes, usageSessions) = ParseUsageMetricsJson(usageJson);
 
-        try
-        {
-            inAppRows = await GetPagedRowsInAppAsync(inAppUrl, token, ct);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch
-        {
-            notices.Add("Add-on endpoint temporarily rate-limited.");
-        }
+        // Failure hits may be empty or unavailable on new apps.
+        var failJson = await failureTask;
+        IReadOnlyList<FailureHitItem> failures = failJson == null ? Array.Empty<FailureHitItem>() : ParseFailureHitsJson(failJson);
 
-        try
-        {
-            reviews = await GetPagedReviewsAsync(reviewsUrl, token, ct);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch
-        {
-            notices.Add("Reviews endpoint temporarily rate-limited.");
-        }
+        int funnelViews = 0, funnelAcq = 0, funnelInstalls = 0, funnelUsage = 0;
+        // Funnel endpoint may return empty/unavailable on low-traffic apps.
+        var funnelJson = await funnelTask;
+        if (funnelJson != null) (funnelViews, funnelAcq, funnelInstalls, funnelUsage) = ParseFunnelMetricsJson(funnelJson);
 
-        try
-        {
-            var usageJson = await GetStringAsync(usageUrl, token, ct);
-            (activeDevices, totalUsageMinutes, avgUsageMinutes, usageSessions) = ParseUsageMetricsJson(usageJson);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch
-        {
-            notices.Add("Usage API returned no opt-in data for this window.");
-        }
-
-        try
-        {
-            var failJson = await GetStringAsync(failureUrl, token, ct);
-            failures = ParseFailureHitsJson(failJson);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch
-        {
-            // Failure hits may be empty or unavailable on new apps.
-        }
-
-        int funnelViews = 0;
-        int funnelAcq = 0;
-        int funnelInstalls = 0;
-        int funnelUsage = 0;
-        try
-        {
-            var funnelJson = await GetStringAsync(funnelUrl, token, ct);
-            (funnelViews, funnelAcq, funnelInstalls, funnelUsage) = ParseFunnelMetricsJson(funnelJson);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch
-        {
-            // Funnel endpoint may return empty/unavailable on low-traffic apps.
-        }
+        var audienceElements = await audienceTask; // demographics are optional (often "Unknown"): never fail the dashboard
+        var audience = audienceElements == null ? Array.Empty<AudienceRow>() : AudienceBuilder.ParseRows(audienceElements);
 
         var window = new RawAnalyticsWindow(
             fetchStart,
@@ -330,6 +302,7 @@ public sealed class PartnerCenterApiClient
             funnelAcq,
             funnelInstalls,
             funnelUsage,
+            audience,
             string.Join(" ", notices));
 
         _rawCache[productId] = window;
@@ -378,6 +351,7 @@ public sealed class PartnerCenterApiClient
         snap.CrashHits = raw.Failures.Where(f => f.EventType.Contains("Crash", StringComparison.OrdinalIgnoreCase)).Sum(f => f.HitCount);
         snap.HangHits = raw.Failures.Where(f => f.EventType.Contains("Hang", StringComparison.OrdinalIgnoreCase)).Sum(f => f.HitCount);
         snap.FailureAffectedDevices = raw.Failures.Sum(f => f.DeviceCount);
+        snap.Audience = AudienceBuilder.Build(filteredAcq, raw.Audience.Where(a => a.Date >= startDate && a.Date <= endDate));
         snap.StorePageViews = raw.FunnelPageViews;
         snap.FunnelAcquisitions = raw.FunnelAcquisitions;
         snap.FunnelInstalls = raw.FunnelInstalls;
@@ -838,6 +812,14 @@ public sealed class PartnerCenterApiClient
     private Task<IReadOnlyList<AppAcquisitionRow>> FetchAppAcqAsync(string url, string token, CancellationToken ct)
         => GetPagedRowsAsync(url, token, ct);
 
+    /// <summary>Optional endpoint: null on any failure except cancellation.</summary>
+    private static async Task<T?> TryAsync<T>(Func<Task<T>> call) where T : class
+    {
+        try { return await call(); }
+        catch (OperationCanceledException) { throw; }
+        catch { return null; }
+    }
+
     private async Task<string> GetStringAsync(string url, string accessToken, CancellationToken ct)
     {
         for (int attempt = 0; attempt < 4; attempt++)
@@ -846,16 +828,24 @@ public sealed class PartnerCenterApiClient
             int statusCode;
             TimeSpan? retryAfterHeader;
 
+            // Reserve a start slot under the gate, then send outside it so requests overlap (spacing, not serialization).
+            TimeSpan wait;
             await _rateGate.WaitAsync(ct);
             try
             {
-                var wait = _nextAllowedRequestAt - DateTimeOffset.UtcNow;
-                if (wait > TimeSpan.Zero)
-                {
-                    await Task.Delay(wait, ct);
-                }
+                var slot = _nextAllowedRequestAt > DateTimeOffset.UtcNow ? _nextAllowedRequestAt : DateTimeOffset.UtcNow;
+                _nextAllowedRequestAt = slot.AddMilliseconds(150);
+                wait = slot - DateTimeOffset.UtcNow;
+            }
+            finally
+            {
+                _rateGate.Release();
+            }
 
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+
+            using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+            {
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                 req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
@@ -863,18 +853,7 @@ public sealed class PartnerCenterApiClient
                 body = await resp.Content.ReadAsStringAsync(ct);
                 statusCode = (int)resp.StatusCode;
                 retryAfterHeader = resp.Headers.RetryAfter?.Delta;
-
-                // Space out consecutive Partner Center requests to prevent 429 bursts.
-                _nextAllowedRequestAt = DateTimeOffset.UtcNow.AddMilliseconds(250);
-
-                if (resp.IsSuccessStatusCode)
-                {
-                    return body;
-                }
-            }
-            finally
-            {
-                _rateGate.Release();
+                if (resp.IsSuccessStatusCode) return body;
             }
 
             if (statusCode == 429 && attempt < 3)
