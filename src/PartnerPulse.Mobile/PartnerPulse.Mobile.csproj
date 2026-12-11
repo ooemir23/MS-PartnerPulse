@@ -10,7 +10,7 @@
     <EnableDefaultCssItems>false</EnableDefaultCssItems>
     <Nullable>enable</Nullable>
 
-    <ApplicationTitle>MS PartnerPulse</ApplicationTitle>
+    <ApplicationTitle>PartnerPulse</ApplicationTitle>
     <ApplicationId>com.ooeco.partnerpulse</ApplicationId>
     <ApplicationDisplayVersion>1.0.7</ApplicationDisplayVersion>
     <!-- Bump both on every release: the updater compares DisplayVersion with the GitHub tag, Android requires a higher ApplicationVersion. -->

@@ -557,7 +557,7 @@ public sealed class MobileAppState
             if (granted)
             {
                 _notifications.ShowAlert(
-                    "MS PartnerPulse",
+                    "PartnerPulse",
                     L["NotifWelcome"]);
             }
         }
@@ -646,7 +646,7 @@ public sealed class MobileAppState
         if (delta.NewAddOns > 0) parts.Add(string.Format(L["NotifNewSales"], delta.NewAddOns));
         if (delta.NewReviews > 0) parts.Add(string.Format(L["NotifNewReviews"], delta.NewReviews));
 
-        var appTitle = string.IsNullOrWhiteSpace(current.ProductName) ? "MS PartnerPulse" : current.ProductName;
+        var appTitle = string.IsNullOrWhiteSpace(current.ProductName) ? "PartnerPulse" : current.ProductName;
         _notifications.ShowAlert(appTitle, string.Join(" · ", parts));
     }
 

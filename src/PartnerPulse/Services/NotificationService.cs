@@ -28,7 +28,7 @@ public sealed class NotificationService : IDisposable
             _trayIcon = new NotifyIcon
             {
                 Icon = icon ?? SystemIcons.Application,
-                Text = "MS PartnerPulse — Partner Center Analytics",
+                Text = "PartnerPulse — Partner Center Analytics",
                 Visible = true
             };
         }

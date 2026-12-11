@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <Version>1.0.6</Version>
-    <AssemblyTitle>MS PartnerPulse</AssemblyTitle>
-    <Product>MS PartnerPulse</Product>
+    <AssemblyTitle>PartnerPulse</AssemblyTitle>
+    <Product>PartnerPulse</Product>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Company>OOE CO</Company>
     <Description>Zero-cloud Microsoft Partner Center analytics cockpit for Windows 10 and Windows 11 developers.</Description>

@@ -495,7 +495,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     ? "Masaüstü bildirimleri açıldı (5 dakikada bir kontrol edilir)."
                     : "Desktop notifications enabled (checks every 5 minutes).";
                 _notifications.ShowNotification(
-                    "MS PartnerPulse",
+                    "PartnerPulse",
                     L.Language == AppLanguage.Tr
                         ? "Bildirimler aktif. Yeni indirme, satış veya yorum geldiğinde burada bilgilendirileceksiniz."
                         : "Notifications active. You will be alerted here when new installs, sales, or reviews arrive.");
@@ -515,7 +515,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (!IsNotificationsEnabled) return;
         _notifications.ShowNotification(
-            "MS PartnerPulse",
+            "PartnerPulse",
             L.Language == AppLanguage.Tr
                 ? "Uygulama saatin yanında arka planda çalışıyor. Yeni indirme ve satışlarda bildirim alacaksınız; kapatmak için sağ tıklayıp Çıkış'a basın."
                 : "Running in the background tray for install/sales alerts. Right-click the tray icon and choose Exit to quit.");
@@ -1496,7 +1496,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (alerts.Count > 0)
         {
             _notifications.ShowNotification(
-                $"MS PartnerPulse — {current.ProductName}",
+                $"PartnerPulse — {current.ProductName}",
                 string.Join(" | ", alerts));
         }
     }

@@ -33,7 +33,7 @@
                             </Grid>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="MS PartnerPulse" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="PartnerPulse" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding L[AppTagline]}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
                         </StackPanel>
                     </StackPanel>

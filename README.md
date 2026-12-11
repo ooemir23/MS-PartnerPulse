@@ -1,22 +1,22 @@
-# MS PartnerPulse
+# PartnerPulse
 
 <p align="center">
-  <img src="packaging/msix/Assets/Square300x300Logo.png" alt="MS PartnerPulse Logo" width="110" />
+  <img src="packaging/msix/Assets/Square300x300Logo.png" alt="PartnerPulse Logo" width="110" />
 </p>
 
 **Zero-cloud Microsoft Partner Center analytics cockpit for Windows 10 and Windows 11 developers.**
 
-MS PartnerPulse connects directly from your desktop to the official **Microsoft Store Analytics, Failure Hits & Reviews APIs** so you can track downloads, Pro / add-on revenue, estimated net payout, user reviews, app health/crashes, and opt-in usage metrics across your Microsoft Store portfolio.
+PartnerPulse connects directly from your desktop to the official **Microsoft Store Analytics, Failure Hits & Reviews APIs** so you can track downloads, Pro / add-on revenue, estimated net payout, user reviews, app health/crashes, and opt-in usage metrics across your Microsoft Store portfolio.
 
 ---
 
-## Who Is MS PartnerPulse For? / Kimler İçin?
+## Who Is PartnerPulse For? / Kimler İçin?
 
 - **Microsoft Store App & Game Publishers:** Built specifically for **Windows developers and publishers** with apps listed in Microsoft Partner Center who want an instant native analytics dashboard without waiting on heavy browser portals.
 - **Indie Developers Selling Pro Add-ons & Subscriptions:** Track daily/weekly/monthly/custom sales, compare against the previous period, and see estimated net proceeds (`~85%` Store developer share).
 - **Support-Focused Makers:** Monitor star ratings and reply directly to Microsoft Store customer reviews (`POST /v1.0/my/reviews/responses`) from one desktop screen.
 - **Privacy & 2FA-First Developers:** Designed for accounts protected with Passkeys/2FA — never asks for your Microsoft password, stores Entra ID keys locally with Windows DPAPI, and sends zero telemetry to third-party servers.
-- *(Note: MS PartnerPulse is an independent developer tool built on official Microsoft Partner Center APIs and is not an official Microsoft product.)*
+- *(Note: PartnerPulse is an independent developer tool built on official Microsoft Partner Center APIs and is not an official Microsoft product.)*
 
 > **Kimler için tasarlandı?** Microsoft Partner Center'da uygulaması yayınlanan bağımsız geliştiriciler, Windows uygulama yayıncıları ve Pro/abonelik geliriyle kullanıcı yorumlarını tek masaüstü panelden, şifre paylaşmadan ve üçüncü taraf bulut sunucusu olmadan takip etmek isteyen mağaza sahipleri için tasarlanmıştır.
 
