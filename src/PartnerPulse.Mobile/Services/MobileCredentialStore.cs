@@ -22,7 +22,7 @@ public sealed class MobileCredentialStore
 
     public async Task SaveCredentialsAsync(PartnerCredentials creds)
     {
-        var json = JsonSerializer.Serialize(creds);
+        var json = JsonSerializer.Serialize(creds, PartnerPulseJsonContext.Default.PartnerCredentials);
         await SecureStorage.Default.SetAsync(KeyCredentials, json);
     }
 
@@ -32,7 +32,7 @@ public sealed class MobileCredentialStore
         {
             var json = await SecureStorage.Default.GetAsync(KeyCredentials);
             if (string.IsNullOrWhiteSpace(json)) return null;
-            return JsonSerializer.Deserialize<PartnerCredentials>(json);
+            return JsonSerializer.Deserialize(json, PartnerPulseJsonContext.Default.PartnerCredentials);
         }
         catch
         {
@@ -78,7 +78,7 @@ public sealed class MobileCredentialStore
         try
         {
             var path = BaselinePath(productId);
-            return File.Exists(path) ? JsonSerializer.Deserialize<MetricBaseline>(File.ReadAllText(path)) : null;
+            return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), PartnerPulseJsonContext.Default.MetricBaseline) : null;
         }
         catch
         {
@@ -88,7 +88,7 @@ public sealed class MobileCredentialStore
 
     public void SaveBaseline(string productId, MetricBaseline baseline)
     {
-        try { File.WriteAllText(BaselinePath(productId), JsonSerializer.Serialize(baseline)); }
+        try { File.WriteAllText(BaselinePath(productId), JsonSerializer.Serialize(baseline, PartnerPulseJsonContext.Default.MetricBaseline)); }
         catch { /* Non-fatal: next check re-baselines */ }
     }
 
@@ -99,7 +99,7 @@ public sealed class MobileCredentialStore
     {
         try
         {
-            var json = JsonSerializer.Serialize(snapshot);
+            var json = JsonSerializer.Serialize(snapshot, PartnerPulseJsonContext.Default.DashboardSnapshot);
             File.WriteAllText(SnapshotCachePath, json);
         }
         catch
@@ -114,7 +114,7 @@ public sealed class MobileCredentialStore
         {
             if (!File.Exists(SnapshotCachePath)) return null;
             var json = File.ReadAllText(SnapshotCachePath);
-            return JsonSerializer.Deserialize<DashboardSnapshot>(json);
+            return JsonSerializer.Deserialize(json, PartnerPulseJsonContext.Default.DashboardSnapshot);
         }
         catch
         {

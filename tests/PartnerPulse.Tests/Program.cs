@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.IO;
 using PartnerPulse.Helpers;
 using PartnerPulse.Models;
@@ -28,6 +29,8 @@ internal static class Program
         Run("MetricDeltaCalculator ignores rolling-window shrink", TestMetricDelta);
         Run("LocalizationService TR/EN keys match", TestLocalizationParity);
         Run("AudienceBuilder source split and demographics", TestAudience);
+        Run("FetchDashboardAsync pagination, window slicing and visible endpoint failures", () => TestFetchPipelineAsync().GetAwaiter().GetResult());
+        Run("ParseAppAcquisitionsJson accepts decimal and string quantities", TestDecimalQuantities);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -110,6 +113,39 @@ internal static class Program
         Assert(apps[0].ProductId == "9MSQBZTPGWX6", "ProductId mismatch.");
         Assert(apps[0].DisplayName == "PrayerBar", "DisplayName mismatch.");
         Assert(apps[0].Status == "In Microsoft Store", $"Unexpected status: {apps[0].Status}");
+    }
+
+    private sealed class FakeHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            var url = req.RequestUri!.ToString();
+            static HttpResponseMessage Ok(string body) => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
+            if (url.Contains("oauth2/token")) return Task.FromResult(Ok("""{"access_token":"t","expires_in":3600}"""));
+            if (url.Contains("page=2")) return Task.FromResult(Ok("""{"Value":[{"date":"2026-11-26","market":"TR","acquisitionQuantity":4}]}"""));
+            if (url.Contains("appacquisitions") && url.Contains("groupby=date,market"))
+                return Task.FromResult(Ok("""{"Value":[{"date":"2026-11-25","market":"TR","acquisitionQuantity":2},{"date":"2026-09-01","market":"TR","acquisitionQuantity":9}],"@nextLink":"/v1.0/my/analytics/appacquisitions?page=2"}"""));
+            if (url.Contains("reviews")) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("{}") });
+            return Task.FromResult(Ok("""{"Value":[]}"""));
+        }
+    }
+
+    private static async Task TestFetchPipelineAsync()
+    {
+        var client = new PartnerCenterApiClient(new HttpClient(new FakeHandler()));
+        var creds = new PartnerCredentials { TenantId = "t", ClientId = "c", ClientSecret = "s" };
+        var snap = await client.FetchDashboardAsync(creds, "P1", "App", new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 26));
+        Assert(snap.TotalAcquisitions == 6, $"Both pages must be summed and the old row excluded; got {snap.TotalAcquisitions}.");
+        Assert(snap.StatusNotice.Contains("Reviews"), "A failed optional endpoint must be reported, not shown as 0.");
+        var wide = await client.FetchDashboardAsync(creds, "P1", "App", new DateOnly(2026, 9, 1), new DateOnly(2026, 11, 26));
+        Assert(wide.TotalAcquisitions == 15, $"Wider range must come from the cached window; got {wide.TotalAcquisitions}.");
+    }
+
+    private static void TestDecimalQuantities()
+    {
+        var rows = PartnerCenterApiClient.ParseAppAcquisitionsJson("""{"Value":[{"date":"2026-12-01T00:00:00Z","acquisitionQuantity":3.0},{"date":"2026-12-02","acquisitionQuantity":"2"}]}""");
+        Assert(rows.Sum(r => r.Quantity) == 5, "Decimal/string quantities must not be dropped.");
+        Assert(rows[0].Date == new DateOnly(2026, 12, 1), "ISO timestamp must parse to its date.");
     }
 
     private static void TestParseAppAcquisitions()

@@ -105,7 +105,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["BtnCancel"] = "İptal",
         ["ChkPublicReply"] = "Store'da herkese açık yayınla",
         ["DeveloperReplyBadge"] = "Geliştirici Yanıtı",
-        ["KpiAcquisitions"] = "TOPLAM İNDİRME",
+        ["KpiAcquisitions"] = "TOPLAM EDİNME",
         ["KpiAcquisitionsSub"] = "Ücretsiz + ücretli kurulumlar",
         ["KpiRevenue"] = "PRO / EKLENTİ GELİRİ",
         ["KpiRevenueSub"] = "Toplam eklenti hasılatı",

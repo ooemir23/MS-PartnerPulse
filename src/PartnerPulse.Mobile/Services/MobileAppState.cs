@@ -172,6 +172,7 @@ public sealed class MobileAppState
                 if (cached != null)
                 {
                     Snapshot = cached;
+                    if (cached.RangeDays > 0) SelectedRangeDays = cached.RangeDays;
                     HasCachedData = true;
                     IsInitializing = false;
                     Notify();

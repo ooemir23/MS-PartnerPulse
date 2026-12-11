@@ -23,7 +23,7 @@ public sealed class ConnectionTestResult
 public sealed class PartnerCenterApiClient
 {
     private const string DevCenterBase = "https://manage.devcenter.microsoft.com";
-    private const int MaxPages = 10;
+    private const int MaxPages = 50;
 
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _rateGate = new(1, 1);
@@ -55,7 +55,7 @@ public sealed class PartnerCenterApiClient
 
     public PartnerCenterApiClient(HttpClient? httpClient = null)
     {
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
     }
 
     public void ClearCache()
@@ -239,8 +239,8 @@ public sealed class PartnerCenterApiClient
         var endStr = endDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var encodedId = Uri.EscapeDataString(productId);
 
-        var acqUrl = $"{DevCenterBase}/v1.0/my/analytics/appacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&groupby=date,market,acquisitionType,storeClient,osVersion&top=1000";
-        var inAppUrl = $"{DevCenterBase}/v1.0/my/analytics/inappacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=1000";
+        var acqUrl = $"{DevCenterBase}/v1.0/my/analytics/appacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&groupby=date,market,acquisitionType,storeClient,osVersion&top=10000";
+        var inAppUrl = $"{DevCenterBase}/v1.0/my/analytics/inappacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=10000";
         var reviewsUrl = $"{DevCenterBase}/v1.0/my/analytics/reviews?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var usageUrl = $"{DevCenterBase}/v1.0/my/analytics/usagemonthly?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
         var failureUrl = $"{DevCenterBase}/v1.0/my/analytics/failurehits?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&top=100";
@@ -248,42 +248,46 @@ public sealed class PartnerCenterApiClient
         var audienceUrl = $"{DevCenterBase}/v1.0/my/analytics/appacquisitions?applicationId={encodedId}&startDate={startStr}&endDate={endStr}&groupby=date,ageGroup,gender,deviceType&top=10000";
 
         // All six endpoints are independent: start them together. GetStringAsync still spaces request starts to avoid 429 bursts.
+        // Optional endpoints never fail the dashboard, but a failure must be visible (not shown as a silent 0).
+        var failedEndpoints = new ConcurrentBag<string>();
+        async Task<T?> Optional<T>(string name, Func<Task<T>> call) where T : class
+        {
+            try { return await call(); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { failedEndpoints.Add($"{name}: {ex.Message}"); return null; }
+        }
+
         var acqTask = GetPagedRowsAsync(acqUrl, token, ct);
-        var inAppTask = TryAsync(() => GetPagedRowsInAppAsync(inAppUrl, token, ct));
-        var reviewsTask = TryAsync(() => GetPagedReviewsAsync(reviewsUrl, token, ct));
-        var usageTask = TryAsync(() => GetStringAsync(usageUrl, token, ct));
-        var failureTask = TryAsync(() => GetStringAsync(failureUrl, token, ct));
-        var funnelTask = TryAsync(() => GetStringAsync(funnelUrl, token, ct));
-        var audienceTask = TryAsync(() => GetPagedElementsAsync(audienceUrl, token, ct));
+        var inAppTask = Optional("Add-ons", () => GetPagedRowsInAppAsync(inAppUrl, token, ct));
+        var reviewsTask = Optional("Reviews", () => GetPagedReviewsAsync(reviewsUrl, token, ct));
+        var usageTask = Optional("Usage", () => GetStringAsync(usageUrl, token, ct));
+        var failureTask = Optional("Failures", () => GetStringAsync(failureUrl, token, ct));
+        var funnelTask = Optional("Funnel", () => GetStringAsync(funnelUrl, token, ct));
+        var audienceTask = Optional("Audience", () => GetPagedElementsAsync(audienceUrl, token, ct));
 
         var acqRows = await acqTask;
-        var notices = new List<string>();
 
-        var inAppRows = await inAppTask;
-        if (inAppRows == null) { inAppRows = Array.Empty<InAppAcquisitionRow>(); notices.Add("Add-on endpoint temporarily rate-limited."); }
-
-        var reviews = await reviewsTask;
-        if (reviews == null) { reviews = Array.Empty<ReviewItem>(); notices.Add("Reviews endpoint temporarily rate-limited."); }
+        var inAppRows = await inAppTask ?? Array.Empty<InAppAcquisitionRow>();
+        var reviews = await reviewsTask ?? Array.Empty<ReviewItem>();
 
         int activeDevices = 0;
         double totalUsageMinutes = 0;
         double avgUsageMinutes = 0;
         int usageSessions = 0;
         var usageJson = await usageTask;
-        if (usageJson == null) notices.Add("Usage API returned no opt-in data for this window.");
-        else (activeDevices, totalUsageMinutes, avgUsageMinutes, usageSessions) = ParseUsageMetricsJson(usageJson);
+        if (usageJson != null) (activeDevices, totalUsageMinutes, avgUsageMinutes, usageSessions) = ParseUsageMetricsJson(usageJson);
 
-        // Failure hits may be empty or unavailable on new apps.
         var failJson = await failureTask;
         IReadOnlyList<FailureHitItem> failures = failJson == null ? Array.Empty<FailureHitItem>() : ParseFailureHitsJson(failJson);
 
         int funnelViews = 0, funnelAcq = 0, funnelInstalls = 0, funnelUsage = 0;
-        // Funnel endpoint may return empty/unavailable on low-traffic apps.
         var funnelJson = await funnelTask;
         if (funnelJson != null) (funnelViews, funnelAcq, funnelInstalls, funnelUsage) = ParseFunnelMetricsJson(funnelJson);
 
-        var audienceElements = await audienceTask; // demographics are optional (often "Unknown"): never fail the dashboard
+        var audienceElements = await audienceTask;
         var audience = audienceElements == null ? Array.Empty<AudienceRow>() : AudienceBuilder.ParseRows(audienceElements);
+
+        var notices = failedEndpoints.Select(f => "Data unavailable (" + f + ")").Order().ToList();
 
         var window = new RawAnalyticsWindow(
             fetchStart,
@@ -371,22 +375,23 @@ public sealed class PartnerCenterApiClient
         CancellationToken ct = default)
     {
         var token = await AcquireAccessTokenAsync(creds, ct);
-        var payload = new
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
         {
-            Responses = new[]
-            {
-                new
-                {
-                    ApplicationId = applicationId.Trim(),
-                    ReviewId = reviewId.Trim(),
-                    ResponseText = responseText.Trim(),
-                    SupportEmail = supportEmail.Trim(),
-                    IsPublic = isPublic
-                }
-            }
-        };
+            w.WriteStartObject();
+            w.WriteStartArray("Responses");
+            w.WriteStartObject();
+            w.WriteString("ApplicationId", applicationId.Trim());
+            w.WriteString("ReviewId", reviewId.Trim());
+            w.WriteString("ResponseText", responseText.Trim());
+            w.WriteString("SupportEmail", supportEmail.Trim());
+            w.WriteBoolean("IsPublic", isPublic);
+            w.WriteEndObject();
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
 
-        var json = JsonSerializer.Serialize(payload);
+        var json = Encoding.UTF8.GetString(ms.ToArray());
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{DevCenterBase}/v1.0/my/reviews/responses");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -794,8 +799,22 @@ public sealed class PartnerCenterApiClient
         var result = new List<T>();
         var elements = await GetPagedElementsAsync(url, token, ct);
         if (elements.Count == 0) return result;
-        var wrapper = JsonSerializer.Serialize(new { Value = elements });
-        return parser(wrapper);
+
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WritePropertyName("Value");
+            w.WriteStartArray();
+            foreach (var el in elements)
+            {
+                el.WriteTo(w);
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return parser(Encoding.UTF8.GetString(ms.ToArray()));
     }
 
     private async Task<IReadOnlyList<AppAcquisitionRow>> GetPagedRowsAsync(string url, string token, CancellationToken ct)
@@ -810,14 +829,6 @@ public sealed class PartnerCenterApiClient
     // Note: keep overload separation clean inside FetchDashboardAsync
     private Task<IReadOnlyList<AppAcquisitionRow>> FetchAppAcqAsync(string url, string token, CancellationToken ct)
         => GetPagedRowsAsync(url, token, ct);
-
-    /// <summary>Optional endpoint: null on any failure except cancellation.</summary>
-    private static async Task<T?> TryAsync<T>(Func<Task<T>> call) where T : class
-    {
-        try { return await call(); }
-        catch (OperationCanceledException) { throw; }
-        catch { return null; }
-    }
 
     private async Task<string> GetStringAsync(string url, string accessToken, CancellationToken ct)
     {
@@ -956,7 +967,9 @@ public sealed class PartnerCenterApiClient
             if (TryGetPropertyIgnoreCase(obj, n, out var prop))
             {
                 if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var i)) return i;
+                if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var dbl)) return (int)Math.Round(dbl); // 3.0 / 1e1 style numbers
                 if (prop.ValueKind == JsonValueKind.String && int.TryParse(prop.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var si)) return si;
+                if (prop.ValueKind == JsonValueKind.String && double.TryParse(prop.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var sdbl)) return (int)Math.Round(sdbl);
             }
         }
         return 0;
